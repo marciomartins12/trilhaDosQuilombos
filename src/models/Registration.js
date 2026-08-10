@@ -1,0 +1,31 @@
+const { DataTypes } = require('sequelize');
+const { sequelize } = require('./index');
+
+const Registration = sequelize.define('Registration', {
+    id: { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
+    type: { type: DataTypes.ENUM('ATLETA', 'ACOMPANHANTE'), allowNull: false },
+    name: { type: DataTypes.STRING(120), allowNull: false },
+    cpf: { type: DataTypes.STRING(14), allowNull: false, unique: true },
+    group: { type: DataTypes.STRING(120), allowNull: true },
+    city: { type: DataTypes.STRING(120), allowNull: true },
+    phone: { type: DataTypes.STRING(20), allowNull: true },
+    termsAccepted: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+    amount: { type: DataTypes.DECIMAL(10, 2), allowNull: false },
+    paymentStatus: { type: DataTypes.ENUM('pending', 'paid'), allowNull: false, defaultValue: 'pending' },
+    mpPaymentId: { type: DataTypes.STRING(64), allowNull: true },
+    mpQrCode: { type: DataTypes.TEXT, allowNull: true },
+    mpQrCodeBase64: { type: DataTypes.TEXT, allowNull: true },
+  mpTicketUrl: { type: DataTypes.STRING(255), allowNull: true },
+  avatarPath: { type: DataTypes.STRING(255), allowNull: true },
+  // Armazena a imagem editada (recortada) diretamente no banco para uso posterior
+  avatarData: { type: DataTypes.BLOB('long'), allowNull: true },
+  // Ordem de confirmação de pagamento (1 = primeiro pago)
+  paidOrder: { type: DataTypes.INTEGER, allowNull: true },
+  // Confirmação manual de pagamento (vinculada ao admin)
+  paymentConfirmedBy: { type: DataTypes.STRING(190), allowNull: true },
+  paymentConfirmedAt: { type: DataTypes.DATE, allowNull: true },
+  }, {
+    tableName: 'registrations',
+    timestamps: true,
+  });
+module.exports = Registration;

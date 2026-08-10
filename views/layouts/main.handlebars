@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{pageTitle}}</title>
+    <link rel="icon" type="image/svg+xml" href="/public/img/favicon-bike.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&subset=cyrillic&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/public/css/styles.css" />
+    <link rel="stylesheet" href="https://unpkg.com/cropperjs@1.6.1/dist/cropper.min.css" />
+  </head>
+  <body class="{{activeNav}}-page">
+    {{> header}}
+    <main>
+      {{{body}}}
+    </main>
+    {{> footer}}
+    
+    <div class="modal" id="modal-image-view" role="dialog" aria-modal="true" aria-hidden="true">
+      <div class="modal__dialog">
+        <div class="modal__header">
+          <h3 class="modal__title">Imagem</h3>
+          <button class="modal__close" type="button" aria-label="Fechar" data-modal-close>&times;</button>
+        </div>
+        <div class="modal__content">
+          <img class="modal__image" alt="" style="max-width: 100%; height: auto; display: block; margin: 0 auto;" />
+        </div>
+      </div>
+    </div>
+    
+    <div class="modal" id="modal-avatar-crop" role="dialog" aria-modal="true" aria-hidden="true">
+      <div class="modal__dialog">
+        <div class="modal__header">
+          <h3 class="modal__title">Ajustar corte da imagem</h3>
+          <button class="modal__close" type="button" aria-label="Fechar" data-modal-close>&times;</button>
+        </div>
+        <div class="modal__content">
+          <p>Posicione e ajuste o corte para ficar quadrado.</p>
+          <div class="avatar-cropper">
+            <img id="avatar-crop-image" alt="Imagem para corte" />
+          </div>
+          <div class="form__actions" style="margin-top: 10px; display: flex; gap: 10px;">
+            <button type="button" class="btn btn--primary" id="avatar-crop-apply">Aplicar corte</button>
+            <button type="button" class="btn" data-modal-close>Cancelar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script src="/public/js/menu.js"></script>
+    <script src="https://unpkg.com/cropperjs@1.6.1/dist/cropper.min.js"></script>
+    <script src="/public/js/inscricao.js"></script>
+    <script src="/public/js/gallery.js"></script>
+    <div id="toast-root" class="toast-root" aria-live="polite" aria-atomic="true"></div>
+    <div class="modal hidden" id="global-confirm-modal" role="dialog" aria-modal="true" aria-hidden="true">
+      <div class="modal__dialog" role="document">
+        <h3 class="modal__title" id="global-confirm-title">Confirmar ação</h3>
+        <p class="modal__text" id="global-confirm-message"></p>
+        <div class="modal__actions">
+          <button type="button" class="btn" id="global-confirm-cancel">Cancelar</button>
+          <button type="button" class="btn btn--primary" id="global-confirm-ok">Confirmar</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal hidden" id="global-info-modal" role="dialog" aria-modal="true" aria-hidden="true">
+      <div class="modal__dialog" role="document">
+        <div class="modal__header">
+          <h3 class="modal__title" id="global-info-title">Aviso</h3>
+          <button class="modal__close" type="button" aria-label="Fechar" data-modal-close id="global-info-close">&times;</button>
+        </div>
+        <div class="modal__content">
+          <p class="modal__text" id="global-info-message"></p>
+        </div>
+        <div class="modal__actions">
+          <button type="button" class="btn btn--primary" id="global-info-ok">OK</button>
+        </div>
+      </div>
+    </div>
+    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+    <script>
+      (function() {
+        try {
+          if (window.lucide && typeof window.lucide.createIcons === 'function') {
+            window.lucide.createIcons({
+              attrs: {
+                width: 18,
+                height: 18,
+                stroke: 'currentColor',
+                'stroke-width': 2,
+                'stroke-linecap': 'round',
+                'stroke-linejoin': 'round'
+              }
+            });
+          }
+        } catch (e) { }
+      })();
+    </script>
+  </body>
+  
+</html>

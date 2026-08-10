@@ -1,0 +1,62 @@
+<section class="section details">
+  <div class="section__header section__header--with-action">
+    <h2 class="section__title">Editar Inscrição #{{reg.id}}</h2>
+    <span class="section__divider" aria-hidden="true"></span>
+  </div>
+  <div class="section__content" style="max-width:780px; margin:0 auto;">
+    <div class="card">
+      <div class="card__meta" style="display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-bottom:16px;">
+        <span class="status-badge" data-status="{{#if (eq reg.paymentStatus 'paid')}}paid{{else}}pending{{/if}}">{{#if (eq reg.paymentStatus 'paid')}}Pago{{else}}Pendente{{/if}}</span>
+        <span class="type-badge" data-type="{{reg.type}}">{{#if (eq reg.type 'ATLETA')}}CICLISTA{{else}}ACOMPANHANTE{{/if}}</span>
+        {{#if reg.paidOrder}}
+          <span class="badge">Placa {{reg.paidOrder}}</span>
+        {{/if}}
+      </div>
+      <form method="POST" action="/admin/inscricoes/{{reg.id}}/editar" class="form">
+        <div class="form__row" style="display:flex; gap:12px;">
+          <div style="flex:2">
+            <label>Nome</label>
+            <input type="text" name="name" value="{{reg.name}}" class="input" placeholder="Nome completo" />
+          </div>
+          <div style="flex:1">
+            <label>CPF</label>
+            <input type="text" name="cpf" value="{{reg.cpf}}" class="input" placeholder="000.000.000-00" />
+          </div>
+        </div>
+        <div class="form__row" style="display:flex; gap:12px;">
+          <div style="flex:1">
+            <label>Cidade</label>
+            <input type="text" name="city" value="{{reg.city}}" class="input" placeholder="Cidade/UF" />
+          </div>
+          <div style="flex:1">
+            <label>Grupo</label>
+            <input type="text" name="group" value="{{reg.group}}" class="input" placeholder="Equipe/Grupo" />
+          </div>
+        </div>
+        <div class="form__row" style="display:flex; gap:12px;">
+          <div style="flex:1">
+            <label>Telefone</label>
+            <input type="text" name="phone" value="{{reg.phone}}" class="input" placeholder="DDD + número" />
+          </div>
+          <div style="flex:1">
+            <label>Tipo</label>
+            <select name="type" class="input">
+              <option value="ATLETA" {{#if flags.isATLETA}}selected{{/if}}>CICLISTA</option>
+              <option value="ACOMPANHANTE" {{#if flags.isACOMPANHANTE}}selected{{/if}}>ACOMPANHANTE</option>
+            </select>
+          </div>
+        </div>
+        <div class="form__row" style="display:flex; gap:12px;">
+          <div style="flex:1">
+            <label>Valor</label>
+            <input type="number" step="0.01" name="amount" value="{{reg.amount}}" class="input" placeholder="0,00" />
+          </div>
+        </div>
+        <div class="form__actions" style="display:flex; gap:12px; justify-content:flex-start;">
+          <button type="submit" class="btn btn--primary">Salvar</button>
+          <a href="/admin/inscricoes" class="btn">Voltar</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</section>

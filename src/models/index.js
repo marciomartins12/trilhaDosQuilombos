@@ -1,0 +1,166 @@
+const sequelize = require('../config/database');
+const mysql = require('mysql2/promise');
+const bcrypt = require('bcrypt');
+let AdminUser; // será injetado após definir
+
+async function initDb() {
+  try {
+    // criar database se não existir (compatível com XAMPP)
+    const requireEnv = (k) => {
+      const v = process.env[k];
+      if (v === undefined || v === null || String(v).trim() === '') throw new Error(`Variável ausente: ${k}`);
+      return v;
+    };
+    const dbName = requireEnv('DB_NAME');
+    const dbUser = requireEnv('DB_USER');
+    const dbPass = process.env.DB_PASSWORD ?? '';
+    const dbHost = requireEnv('DB_HOST');
+    const dbPort = Number(requireEnv('DB_PORT'));
+
+    const conn = await mysql.createConnection({ host: dbHost, port: dbPort, user: dbUser, password: dbPass });
+    await conn.query(`CREATE DATABASE IF NOT EXISTS \`${dbName}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;`);
+    await conn.end();
+
+    await sequelize.authenticate();
+    console.log('Conexão com banco estabelecida.');
+
+    // Ajuste de max_allowed_packet removido por padrão para evitar erros de permissão em ambientes locais.
+    // Caso realmente precise alterar, habilite via variável de ambiente DB_TUNE_MAX_PACKET=true.
+    try {
+      const tune = String(process.env.DB_TUNE_MAX_PACKET || '').toLowerCase() === 'true';
+      if (tune) {
+      const maxPacketRaw = process.env.DB_MAX_PACKET_BYTES;
+      const maxPacket = maxPacketRaw ? Number(maxPacketRaw) : undefined;
+      if (!maxPacket) throw new Error('DB_MAX_PACKET_BYTES ausente ou inválido');
+        await sequelize.query(`SET GLOBAL max_allowed_packet = ${maxPacket}`);
+        await sequelize.query(`SET SESSION max_allowed_packet = ${maxPacket}`);
+        console.log('max_allowed_packet ajustado para', maxPacket);
+      }
+    } catch (e) {
+      console.warn('Não foi possível ajustar max_allowed_packet automaticamente:', e.message);
+    }
+
+    // carregar modelos de forma lazy para evitar ciclo
+    AdminUser = require('./AdminUser');
+    require('./Registration');
+    require('./GalleryItem');
+    // Evitar alter automático para não proliferar índices e causar erros "Too many keys specified".
+    // Garanta que o schema já esteja atualizado; se necessário, rode migrações manualmente.
+    await sequelize.sync();
+
+    // Garantir coluna avatarData (LONGBLOB) para armazenar a imagem recortada no banco
+    try {
+      const [rows] = await sequelize.query(
+        "SELECT COUNT(*) AS cnt FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'registrations' AND COLUMN_NAME = 'avatarData'",
+        { replacements: [dbName] }
+      );
+      const cnt = Array.isArray(rows) ? (rows[0]?.cnt ?? rows[0]?.CNT ?? rows[0]?.['COUNT(*)']) : 0;
+      if (!cnt) {
+        await sequelize.query("ALTER TABLE `registrations` ADD COLUMN `avatarData` LONGBLOB NULL");
+        console.log('Coluna avatarData adicionada em registrations');
+      }
+    } catch (e) {
+      console.warn('Não foi possível verificar/adicionar coluna avatarData:', e.message);
+    }
+
+    // Garantir colunas de confirmação manual de pagamento
+    try {
+      const [rowsBy] = await sequelize.query(
+        "SELECT COUNT(*) AS cnt FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'registrations' AND COLUMN_NAME = 'paymentConfirmedBy'",
+        { replacements: [dbName] }
+      );
+      const cntBy = Array.isArray(rowsBy) ? (rowsBy[0]?.cnt ?? rowsBy[0]?.CNT ?? rowsBy[0]?.['COUNT(*)']) : 0;
+      if (!cntBy) {
+        await sequelize.query("ALTER TABLE `registrations` ADD COLUMN `paymentConfirmedBy` VARCHAR(190) NULL");
+        console.log('Coluna paymentConfirmedBy adicionada em registrations');
+      }
+      const [rowsAt] = await sequelize.query(
+        "SELECT COUNT(*) AS cnt FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'registrations' AND COLUMN_NAME = 'paymentConfirmedAt'",
+        { replacements: [dbName] }
+      );
+      const cntAt = Array.isArray(rowsAt) ? (rowsAt[0]?.cnt ?? rowsAt[0]?.CNT ?? rowsAt[0]?.['COUNT(*)']) : 0;
+      if (!cntAt) {
+        await sequelize.query("ALTER TABLE `registrations` ADD COLUMN `paymentConfirmedAt` DATETIME NULL");
+        console.log('Coluna paymentConfirmedAt adicionada em registrations');
+      }
+    } catch (e) {
+      console.warn('Não foi possível verificar/adicionar colunas de confirmação:', e.message);
+    }
+
+    // Garantir coluna paidOrder para ordem de pagamento
+    try {
+      const [rowsPaidOrder] = await sequelize.query(
+        "SELECT COUNT(*) AS cnt FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'registrations' AND COLUMN_NAME = 'paidOrder'",
+        { replacements: [dbName] }
+      );
+      const cntPaidOrder = Array.isArray(rowsPaidOrder) ? (rowsPaidOrder[0]?.cnt ?? rowsPaidOrder[0]?.CNT ?? rowsPaidOrder[0]?.['COUNT(*)']) : 0;
+      if (!cntPaidOrder) {
+        await sequelize.query("ALTER TABLE `registrations` ADD COLUMN `paidOrder` INT NULL AFTER `avatarData`");
+        console.log('Coluna paidOrder adicionada em registrations');
+      }
+    } catch (e) {
+      console.warn('Não foi possível verificar/adicionar coluna paidOrder:', e.message);
+    }
+
+    // Garantir coluna 'name' em admin_users para exibir nome do admin
+    try {
+      const [rowsAdminName] = await sequelize.query(
+        "SELECT COUNT(*) AS cnt FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'admin_users' AND COLUMN_NAME = 'name'",
+        { replacements: [dbName] }
+      );
+      const cntAdminName = Array.isArray(rowsAdminName) ? (rowsAdminName[0]?.cnt ?? rowsAdminName[0]?.CNT ?? rowsAdminName[0]?.['COUNT(*)']) : 0;
+      if (!cntAdminName) {
+        await sequelize.query("ALTER TABLE `admin_users` ADD COLUMN `name` VARCHAR(120) NULL");
+        console.log('Coluna name adicionada em admin_users');
+      }
+    } catch (e) {
+      console.warn('Não foi possível verificar/adicionar coluna name em admin_users:', e.message);
+    }
+
+    // Garantir coluna 'role' em admin_users para controle de acesso
+    try {
+      const [rowsAdminRole] = await sequelize.query(
+        "SELECT COUNT(*) AS cnt FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'admin_users' AND COLUMN_NAME = 'role'",
+        { replacements: [dbName] }
+      );
+      const cntAdminRole = Array.isArray(rowsAdminRole) ? (rowsAdminRole[0]?.cnt ?? rowsAdminRole[0]?.CNT ?? rowsAdminRole[0]?.['COUNT(*)']) : 0;
+      if (!cntAdminRole) {
+        await sequelize.query("ALTER TABLE `admin_users` ADD COLUMN `role` VARCHAR(20) NOT NULL DEFAULT 'ADMIN'");
+        console.log("Coluna role adicionada em admin_users");
+      }
+    } catch (e) {
+      console.warn('Não foi possível verificar/adicionar coluna role em admin_users:', e.message);
+    }
+
+    // seed usuário admin padrão se nenhum existir, OU se a senha do .env mudou
+    try {
+      const email = requireEnv('ADMIN_EMAIL');
+      const name = requireEnv('ADMIN_NAME');
+      const plain = requireEnv('ADMIN_PASSWORD');
+      const count = await AdminUser.count();
+      if (count === 0) {
+        const passwordHash = await bcrypt.hash(plain, 10);
+        await AdminUser.create({ email, name, passwordHash, role: 'ADMIN' });
+        console.log('Usuário admin padrão criado:', email);
+      } else {
+        // Se o usuário padrão existe mas a senha do .env mudou, rehash
+        const existing = await AdminUser.findOne({ where: { email: email.toLowerCase() } });
+        if (existing) {
+          const match = await bcrypt.compare(plain, existing.passwordHash);
+          if (!match) {
+            existing.passwordHash = await bcrypt.hash(plain, 10);
+            if (typeof existing.name === 'string' && !existing.name && name) existing.name = name;
+            await existing.save();
+            console.log('Senha do admin padrão atualizada via .env:', email);
+          }
+        }
+      }
+    } catch (seedErr) {
+      console.warn('Seed admin não concluído:', seedErr.message);
+    }
+  } catch (err) {
+    console.error('Falha ao conectar ao banco:', err.message);
+  }
+}
+
+module.exports = { sequelize, initDb };
