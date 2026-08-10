@@ -19,8 +19,7 @@ const Registration = sequelize.define('Registration', {
   avatarPath: { type: DataTypes.STRING(255), allowNull: true },
   // Armazena a imagem editada (recortada) diretamente no banco para uso posterior
   avatarData: { type: DataTypes.BLOB('long'), allowNull: true },
-  // Ordem de confirmação de pagamento (1 = primeiro pago)
-  paidOrder: { type: DataTypes.INTEGER, allowNull: true },
+  paidOrder: { type: DataTypes.INTEGER, allowNull: true, unique: true },
   // Confirmação manual de pagamento (vinculada ao admin)
   paymentConfirmedBy: { type: DataTypes.STRING(190), allowNull: true },
   paymentConfirmedAt: { type: DataTypes.DATE, allowNull: true },

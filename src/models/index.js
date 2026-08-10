@@ -102,6 +102,44 @@ async function initDb() {
       console.warn('Não foi possível verificar/adicionar coluna paidOrder:', e.message);
     }
 
+    // Garantir UNIQUE em paidOrder e resolver duplicatas antigas (se houver)
+    try {
+      const [idxRows] = await sequelize.query(
+        "SELECT COUNT(*) AS cnt FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'registrations' AND INDEX_NAME = 'paidOrder'",
+        { replacements: [dbName] }
+      );
+      const hasIdx = Array.isArray(idxRows) ? (idxRows[0]?.cnt ?? idxRows[0]?.CNT ?? idxRows[0]?.['COUNT(*)']) : 0;
+      if (!hasIdx) {
+        // Passo 1: detectar duplicatas
+        const [dups] = await sequelize.query(
+          "SELECT paidOrder, COUNT(*) AS qtd FROM registrations WHERE type = 'ATLETA' AND paidOrder IS NOT NULL GROUP BY paidOrder HAVING qtd > 1"
+        );
+        if (Array.isArray(dups) && dups.length > 0) {
+          console.warn(`Encontradas ${dups.length} placas duplicadas em paidOrder — corrigindo...`);
+          // Passo 2: listar todos atletas pagos ordenados por data de confirmação (priorizando quem confirmou primeiro)
+          const [allAthletes] = await sequelize.query(
+            "SELECT id, paidOrder FROM registrations WHERE type = 'ATLETA' AND paymentStatus = 'paid' ORDER BY COALESCE(paymentConfirmedAt, createdAt) ASC, id ASC"
+          );
+          if (Array.isArray(allAthletes)) {
+            // Passo 3: nulificar todos paidOrders (evita conflito ao reordenar)
+            await sequelize.query("UPDATE registrations SET paidOrder = NULL WHERE type = 'ATLETA' AND paidOrder IS NOT NULL");
+            // Passo 4: reatribuir sequencialmente respeitando ordem temporal
+            let seq = 0;
+            for (const ath of allAthletes) {
+              seq += 1;
+              await sequelize.query("UPDATE registrations SET paidOrder = ? WHERE id = ?", { replacements: [seq, ath.id] });
+            }
+            console.log(`paidOrder dedup concluído: ${seq} atletas renumerados sequencialmente`);
+          }
+        }
+        // Passo 5: criar índice único
+        await sequelize.query("ALTER TABLE `registrations` ADD UNIQUE INDEX `paidOrder` (`paidOrder`)");
+        console.log('Índice UNIQUE criado em registrations.paidOrder');
+      }
+    } catch (e) {
+      console.warn('Não foi possível garantir índice UNIQUE em paidOrder:', e.message);
+    }
+
     // Garantir coluna 'name' em admin_users para exibir nome do admin
     try {
       const [rowsAdminName] = await sequelize.query(

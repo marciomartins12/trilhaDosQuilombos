@@ -2,26 +2,64 @@ const path = require('path');
 const fs = require('fs');
 const multer = require('multer');
 const sharp = require('sharp');
+const { Sequelize } = require('sequelize');
 const { sequelize } = require('../models');
 const Registration = require('../models/Registration');
 const { createPixPayment, getPaymentById } = require('../services/mercadoPago');
 
-// Atribui número de ordem de pagamento de forma sequencial
-async function assignPaidOrderIfNeeded(reg) {
-  try {
-    // Apenas ATLETA recebe ordem/placa e pode concorrer à medalha
-    if (reg.type !== 'ATLETA') return reg;
-    if (reg.paidOrder && Number(reg.paidOrder) > 0) return reg;
-    const [[row]] = await sequelize.query("SELECT COALESCE(MAX(paidOrder), 0) + 1 AS nextOrder FROM registrations WHERE type = 'ATLETA'");
-    const nextOrder = Number(row?.nextOrder || 1);
-    reg.paidOrder = nextOrder;
-    if (!reg.paymentConfirmedAt) reg.paymentConfirmedAt = new Date();
-    if (!reg.paymentConfirmedBy) reg.paymentConfirmedBy = 'Mercado Pago';
-    await reg.save();
-  } catch (e) {
-    console.warn('Falha ao atribuir paidOrder:', e.message);
+const MAX_PAIDORDER_RETRIES = 5;
+
+async function assignPaidOrderIfNeeded(regOrId, overrides) {
+  let lastErr = null;
+  for (let attempt = 1; attempt <= MAX_PAIDORDER_RETRIES; attempt++) {
+    const tx = await sequelize.transaction({ isolationLevel: Sequelize.Transaction.ISOLATION_LEVELS.REPEATABLE_READ });
+    try {
+      const regId = typeof regOrId === 'object' ? (regOrId.id ?? regOrId.get?.('id')) : Number(regOrId);
+      if (!Number.isFinite(regId)) throw new Error('ID de inscrição inválido para assignPaidOrderIfNeeded');
+
+      const locked = await Registration.findByPk(regId, { transaction: tx, lock: tx.LOCK.UPDATE });
+      if (!locked) { await tx.rollback(); return null; }
+      if (locked.type !== 'ATLETA') { await tx.rollback(); return locked; }
+      if (locked.paidOrder && Number(locked.paidOrder) > 0) { await tx.rollback(); return locked; }
+
+      const [[row]] = await sequelize.query(
+        "SELECT COALESCE(MAX(paidOrder), 0) + 1 AS nextOrder FROM registrations WHERE type = 'ATLETA' FOR UPDATE",
+        { transaction: tx }
+      );
+      const nextOrder = Number(row?.nextOrder || 1);
+      locked.paidOrder = nextOrder;
+
+      if (!locked.paymentConfirmedAt) {
+        locked.paymentConfirmedAt = (overrides && overrides.paymentConfirmedAt) || new Date();
+      }
+      if (!locked.paymentConfirmedBy) {
+        locked.paymentConfirmedBy = (overrides && overrides.paymentConfirmedBy) || 'Mercado Pago';
+      }
+
+      await locked.save({ transaction: tx });
+      await tx.commit();
+      return locked;
+    } catch (e) {
+      try { await tx.rollback(); } catch (_) {}
+      const isConflict =
+        e instanceof Sequelize.UniqueConstraintError ||
+        e instanceof Sequelize.DeadlockError ||
+        (e.name === 'SequelizeDatabaseError' && /deadlock|lock wait timeout/i.test(e.message)) ||
+        (e.name === 'SequelizeUniqueConstraintError');
+
+      if (isConflict && attempt < MAX_PAIDORDER_RETRIES) {
+        lastErr = e;
+        const delayMs = 50 * attempt + Math.floor(Math.random() * 80);
+        await new Promise((r) => setTimeout(r, delayMs));
+        continue;
+      }
+      console.warn(`Falha ao atribuir paidOrder (tentativa ${attempt}/${MAX_PAIDORDER_RETRIES}):`, e.message);
+      lastErr = e;
+      break;
+    }
   }
-  return reg;
+  if (lastErr) console.warn('assignPaidOrderIfNeeded falhou após', MAX_PAIDORDER_RETRIES, 'tentativas:', lastErr.message);
+  return null;
 }
 
 // Leitura robusta dos preços a partir do .env com nomes alternativos
@@ -614,4 +652,4 @@ async function lookupByCpf(req, res) {
   }
 }
 
-module.exports = { formPage, submit, submitWithUpload, paymentPage, webhook, paymentStatus, avatarPage, uploadAvatar, cardPage, avatarData, cardData, cardDownload, cardDownloadCanvas, lookupByCpf, composeCard };
+module.exports = { formPage, submit, submitWithUpload, paymentPage, webhook, paymentStatus, avatarPage, uploadAvatar, cardPage, avatarData, cardData, cardDownload, cardDownloadCanvas, lookupByCpf, composeCard, assignPaidOrderIfNeeded };

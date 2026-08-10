@@ -2,7 +2,7 @@ const bcrypt = require('bcrypt');
 const { sequelize } = require('../models');
 const Registration = require('../models/Registration');
 const AdminUser = require('../models/AdminUser');
-const { composeCard } = require('./RegistrationController');
+const { composeCard, assignPaidOrderIfNeeded } = require('./RegistrationController');
 
 function isAdmin(req) {
   return !!req.session?.admin && req.session.admin.role === 'ADMIN';
@@ -127,23 +127,13 @@ module.exports = {
       const { id } = req.params;
       const reg = await Registration.findByPk(id);
       if (!reg) return res.status(404).send('Inscrição não encontrada');
+      const confirmedAt = new Date();
+      const confirmedBy = req.session.admin.name || req.session.admin.email;
       reg.paymentStatus = 'paid';
-      // vincular quem confirmou (exibir nome/email)
-      reg.paymentConfirmedBy = req.session.admin.name || req.session.admin.email;
-      reg.paymentConfirmedAt = new Date();
+      reg.paymentConfirmedBy = confirmedBy;
+      reg.paymentConfirmedAt = confirmedAt;
       await reg.save();
-      // Atribuir número de ordem se ainda não definido
-      try {
-        // Apenas ATLETA recebe ordem/placa
-        if (reg.type === 'ATLETA' && !reg.paidOrder) {
-          const [[row]] = await sequelize.query("SELECT COALESCE(MAX(paidOrder), 0) + 1 AS nextOrder FROM registrations WHERE type = 'ATLETA'");
-          const nextOrder = Number(row?.nextOrder || 1);
-          reg.paidOrder = nextOrder;
-          await reg.save();
-        }
-      } catch (e) {
-        console.warn('Falha ao atribuir paidOrder na confirmação manual:', e.message);
-      }
+      await assignPaidOrderIfNeeded(reg.id, { paymentConfirmedAt: confirmedAt, paymentConfirmedBy: confirmedBy });
       req.session.flash = { type: 'success', message: 'Pagamento confirmado.' };
       return res.redirect('/admin/inscricoes');
     } catch (e) {
