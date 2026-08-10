@@ -2550,9 +2550,9 @@ body.no-scroll {
 
 .modal-list__item {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 10px;
-  padding: 6px 0;
+  padding: 8px 0;
   border-bottom: 1px solid rgba(255, 255, 255, 0.12);
 }
 
@@ -2560,15 +2560,27 @@ body.no-scroll {
   border-bottom: none;
 }
 
+.modal-list__icon {
+  flex-shrink: 0;
+  line-height: 0;
+  padding-top: 2px;
+}
+
 .modal-list__icon .icon {
   width: 18px;
   height: 18px;
   color: #fff;
   opacity: 0.95;
+  display: block;
 }
 
 .modal-list__text {
   flex: 1;
+  line-height: 1.6;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  hyphens: auto;
+  padding-top: 1px;
 }
 
 .modal--terms .modal__dialog {

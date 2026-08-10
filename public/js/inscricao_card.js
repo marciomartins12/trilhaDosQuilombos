@@ -168,17 +168,17 @@
       } catch (_) {}
 
       // Textos (nome/grupo/cidade) usando Bebas Neue
-      const centerX = canvas.width / 2;
+      const centerX = canvas.width / 2 +75;
       const baseNameSize = Math.round(canvas.width * 0.080);
       let nameSize = baseNameSize;
-      const groupSize = Math.round(canvas.width * 0.055);
-      const citySize = Math.round(canvas.width * 0.036);
-      const typeSize = Math.round(canvas.width * 0.035);
+      const groupSize = Math.round(canvas.width * 0.06);
+      const citySize = Math.round(canvas.width * 0.06);
+      const typeSize = Math.round(canvas.width * 0.06);
 
       // Posições ajustadas: mais para baixo e separação mínima
-      const nameY = Math.round(canvas.height * 0.806);
-      const groupY = Math.round(canvas.height * 0.862);
-      const cityY = Math.round(canvas.height * 0.895);
+      const nameY = Math.round(canvas.height * 0.862);
+      const groupY = Math.round(canvas.height * 0.908);
+      const cityY = Math.round(canvas.height * 0.96);
       const typeY = Math.round(canvas.height * 0.968);
 
       ctx.textAlign = 'center';
@@ -241,7 +241,7 @@
           nameSize = Math.max(minNameSize, best);
           measureAt(nameSize);
         }
-        ctx.fillStyle = '#0e5af0';
+        ctx.fillStyle = '#000000ff';
         const sizeDrop = Math.max(0, baseNameSize - nameSize);
         const nameYAdjusted = Math.round(nameY - Math.min(14, sizeDrop * 0.35));
         ctx.fillText(nameText, centerX, nameYAdjusted);
@@ -254,7 +254,7 @@
         ctx.font = `normal ${groupSize}px "Bebas Neue Cyrillic","Bebas Neue", Arial, sans-serif`;
         const wg = ctx.measureText(groupText).width;
         if (!wg || wg <= 0) ctx.font = `normal ${groupSize}px Arial, sans-serif`;
-        ctx.fillStyle = '#0e5af0'; // dourado
+        ctx.fillStyle = '#000000ff'; // dourado
         ctx.fillText(groupText, centerX, groupY);
         // sem borda
       }
@@ -265,7 +265,7 @@
         ctx.font = `normal ${citySize}px "Bebas Neue Cyrillic","Bebas Neue", Arial, sans-serif`;
         const wc = ctx.measureText(cityText).width;
         if (!wc || wc <= 0) ctx.font = `normal ${citySize}px Arial, sans-serif`;
-        ctx.fillStyle = '#0e5af0';
+        ctx.fillStyle = '#000000ff';
         ctx.fillText(cityText, centerX, cityY);
         // sem borda
       }
