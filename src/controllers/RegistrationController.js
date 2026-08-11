@@ -341,10 +341,6 @@ async function paymentPage(req, res) {
     }
 
     const viewReg = reg?.get ? reg.get({ plain: true }) : reg;
-    try {
-      const isPlain = viewReg && Object.getPrototypeOf(viewReg) === Object.prototype;
-      console.log('[HB Debug] pagamento viewReg isPlain=', isPlain, 'keys=', Object.keys(viewReg || {}));
-    } catch (_) {}
     const displayAmount = viewReg?.amount != null ? Number(viewReg.amount).toFixed(2).replace('.', ',') : '';
     res.render('inscricao_pagamento', { reg: viewReg, displayAmount, activeNav: 'inscricao' });
   } catch (err) {
@@ -466,10 +462,6 @@ async function cardPage(req, res) {
   const medalCutoff = Number(process.env.MEDAL_CUTOFF || 300);
   // Apenas ATLETA recebe placa e pode ser elegível à medalha
   const viewReg = reg?.get ? reg.get({ plain: true }) : reg;
-  try {
-    const isPlain = viewReg && Object.getPrototypeOf(viewReg) === Object.prototype;
-    console.log('[HB Debug] card viewReg isPlain=', isPlain, 'keys=', Object.keys(viewReg || {}));
-  } catch (_) {}
   const isAthlete = viewReg.type === 'ATLETA';
   const paidOrder = isAthlete && viewReg.paidOrder ? Number(viewReg.paidOrder) : null;
   const medalEligible = isAthlete && paidOrder != null && paidOrder <= medalCutoff;

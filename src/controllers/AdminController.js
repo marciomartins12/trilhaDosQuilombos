@@ -113,11 +113,6 @@ module.exports = {
         paidOrderStr,
       };
     });
-    try {
-      const sample = normalized[0] || null;
-      const isPlain = sample ? Object.getPrototypeOf(sample) === Object.prototype : true;
-      console.log('[HB Debug] admin regs normalized isPlain=', isPlain, 'count=', normalized.length);
-    } catch (_) {}
     const filters = { name, cpf, city, group, status, statusIsPending: status === 'pending', statusIsPaid: status === 'paid' };
     res.render('admin_registrations', { layout: 'main', regs: normalized, filters });
   },
