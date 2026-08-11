@@ -121,6 +121,49 @@ function isValidPhone(raw) {
   return phone.length >= 10 && phone.length <= 11;
 }
 
+/**
+ * Valida e normaliza data de nascimento.
+ * Input pode ser: "DD/MM/AAAA", "DD-MM-AAAA", "YYYY-MM-DD" ou só números.
+ * Retorna { dateISO: 'YYYY-MM-DD', age, dateObj } ou null se inválida.
+ * Regras: não futuro, idade 5-122 anos, mês válido, dia do mês válido (inclui ano bissexto).
+ */
+function parseBirthDate(raw) {
+  const str = String(raw || '').trim();
+  if (!str) return null;
+  // Se vier no formato ISO do banco
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+    const [y, m, d] = str.split('-').map(Number);
+    return validateYMD(y, m, d);
+  }
+  const digits = onlyDigits(str);
+  if (digits.length !== 8) return null;
+  // BR: DDMMAAAA
+  const d = parseInt(digits.substring(0, 2), 10);
+  const m = parseInt(digits.substring(2, 4), 10);
+  const y = parseInt(digits.substring(4, 8), 10);
+  return validateYMD(y, m, d);
+}
+
+function validateYMD(y, m, d) {
+  if (!y || !m || !d || m < 1 || m > 12 || d < 1 || d > 31) return null;
+  const dateObj = new Date(y, m - 1, d);
+  const invalid =
+    dateObj.getFullYear() !== y ||
+    dateObj.getMonth() !== m - 1 ||
+    dateObj.getDate() !== d;
+  if (invalid) return null;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  if (dateObj.getTime() > today.getTime()) return null;
+  let age = today.getFullYear() - dateObj.getFullYear();
+  const mo = today.getMonth() - dateObj.getMonth();
+  if (mo < 0 || (mo === 0 && today.getDate() < dateObj.getDate())) age -= 1;
+  if (age < 5 || age > 122) return null;
+  const mm = String(m).padStart(2, '0');
+  const dd = String(d).padStart(2, '0');
+  return { dateISO: `${y}-${mm}-${dd}`, age, dateObj, y, m, d };
+}
+
 // Multer em memória para avatar da página do card (não salvar em disco)
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -147,7 +190,7 @@ async function formPage(req, res) {
 
 async function submit(req, res) {
   try {
-    const { type, name, cpf, group, city, phone, terms, healthConsent } = req.body;
+    const { type, name, cpf, birthDate, group, city, phone, terms, healthConsent } = req.body;
     const termsAccepted = !!terms;
     const healthAccepted = !!healthConsent;
     if (!type || !name || !cpf || !termsAccepted || !healthAccepted) {
@@ -163,6 +206,11 @@ async function submit(req, res) {
     }
     if (phone && !isValidPhone(phone)) {
       req.session.flash = { type: 'error', message: 'Telefone inválido. Use apenas números com DDD.' };
+      return res.redirect('/inscricao');
+    }
+    const parsedBirth = birthDate ? parseBirthDate(birthDate) : null;
+    if (birthDate && !parsedBirth) {
+      req.session.flash = { type: 'error', message: 'Data de nascimento inválida. Use DD/MM/AAAA.' };
       return res.redirect('/inscricao');
     }
 
@@ -182,7 +230,18 @@ async function submit(req, res) {
     }
 
     const amount = calcAmount(type);
-    const reg = await Registration.create({ type, name, cpf: cpfDigits, group, city, phone: onlyDigits(phone), termsAccepted, amount, paymentStatus: 'pending' });
+    const reg = await Registration.create({
+      type,
+      name,
+      cpf: cpfDigits,
+      birthDate: parsedBirth ? parsedBirth.dateISO : null,
+      group,
+      city,
+      phone: onlyDigits(phone),
+      termsAccepted,
+      amount,
+      paymentStatus: 'pending',
+    });
     req.session.flash = { type: 'info', message: 'Dados enviados para o banco de dados. Faça o pagamento para confirmar sua inscrição.' };
     return res.redirect(`/inscricao/pagamento/${reg.id}`);
   } catch (err) {
@@ -194,7 +253,7 @@ async function submit(req, res) {
 
 const submitWithUpload = [uploadInline.single('avatar'), async (req, res) => {
   try {
-    const { type, name, cpf, group, city, phone, terms, healthConsent } = req.body;
+    const { type, name, cpf, birthDate, group, city, phone, terms, healthConsent } = req.body;
     if (!req.file) {
       req.session.flash = { type: 'error', message: 'Envie uma foto para concluir a inscrição.' };
       return res.redirect('/inscricao');
@@ -202,7 +261,6 @@ const submitWithUpload = [uploadInline.single('avatar'), async (req, res) => {
     const termsAccepted = !!terms;
     const healthAccepted = !!healthConsent;
     if (!type || !name || !cpf || !termsAccepted || !healthAccepted) {
-      // Se veio arquivo mas os campos faltam, apenas descartar o buffer em memória
       req.session.flash = { type: 'error', message: 'Preencha os campos obrigatórios e aceite os termos (responsabilidade e saúde).' };
       return res.redirect('/inscricao');
     }
@@ -215,6 +273,11 @@ const submitWithUpload = [uploadInline.single('avatar'), async (req, res) => {
     }
     if (phone && !isValidPhone(phone)) {
       req.session.flash = { type: 'error', message: 'Telefone inválido. Use apenas números com DDD.' };
+      return res.redirect('/inscricao');
+    }
+    const parsedBirth = birthDate ? parseBirthDate(birthDate) : null;
+    if (birthDate && !parsedBirth) {
+      req.session.flash = { type: 'error', message: 'Data de nascimento inválida. Use DD/MM/AAAA.' };
       return res.redirect('/inscricao');
     }
 
@@ -234,7 +297,18 @@ const submitWithUpload = [uploadInline.single('avatar'), async (req, res) => {
     }
 
     const amount = calcAmount(type);
-    const reg = await Registration.create({ type, name, cpf: cpfDigits, group, city, phone: onlyDigits(phone), termsAccepted, amount, paymentStatus: 'pending' });
+    const reg = await Registration.create({
+      type,
+      name,
+      cpf: cpfDigits,
+      birthDate: parsedBirth ? parsedBirth.dateISO : null,
+      group,
+      city,
+      phone: onlyDigits(phone),
+      termsAccepted,
+      amount,
+      paymentStatus: 'pending',
+    });
 
     if (req.file && req.file.buffer) {
       // Comprimir/normalizar imagem para reduzir tamanho e evitar max_allowed_packet

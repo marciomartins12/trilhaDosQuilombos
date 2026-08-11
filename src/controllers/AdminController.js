@@ -264,7 +264,8 @@ module.exports = {
       const { id } = req.params;
       const reg = await Registration.findByPk(id);
       if (!reg) return res.status(404).send('Inscrição não encontrada');
-      const { name, cpf, city, group, phone, type, amount } = req.body;
+      const { name, cpf, city, group, phone, type, amount, birthDate } = req.body;
+      const { parseBirthDate } = require('./RegistrationController');
       reg.name = name || reg.name;
       reg.cpf = cpf || reg.cpf;
       reg.city = city || reg.city;
@@ -272,6 +273,16 @@ module.exports = {
       reg.phone = phone || reg.phone;
       reg.type = type || reg.type;
       reg.amount = amount || reg.amount;
+      if (birthDate !== undefined && birthDate !== null && String(birthDate).trim() !== '') {
+        const parsedBirth = typeof parseBirthDate === 'function' ? parseBirthDate(birthDate) : null;
+        if (!parsedBirth) {
+          req.session.flash = { type: 'error', message: 'Data de nascimento inválida. Use DD/MM/AAAA.' };
+          return res.redirect(`/admin/inscricoes/${id}/editar`);
+        }
+        reg.birthDate = parsedBirth.dateISO;
+      } else if (birthDate === '' || birthDate === null) {
+        reg.birthDate = null;
+      }
       await reg.save();
       req.session.flash = { type: 'success', message: 'Inscrição atualizada.' };
       return res.redirect('/admin/inscricoes');

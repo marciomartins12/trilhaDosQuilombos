@@ -102,6 +102,21 @@ async function initDb() {
       console.warn('Não foi possível verificar/adicionar coluna paidOrder:', e.message);
     }
 
+    // Garantir coluna birthDate (data de nascimento)
+    try {
+      const [rowsBD] = await sequelize.query(
+        "SELECT COUNT(*) AS cnt FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'registrations' AND COLUMN_NAME = 'birthDate'",
+        { replacements: [dbName] }
+      );
+      const cntBD = Array.isArray(rowsBD) ? (rowsBD[0]?.cnt ?? rowsBD[0]?.CNT ?? rowsBD[0]?.['COUNT(*)']) : 0;
+      if (!cntBD) {
+        await sequelize.query("ALTER TABLE `registrations` ADD COLUMN `birthDate` DATE NULL AFTER `cpf`");
+        console.log('Coluna birthDate adicionada em registrations');
+      }
+    } catch (e) {
+      console.warn('Não foi possível verificar/adicionar coluna birthDate:', e.message);
+    }
+
     // Garantir UNIQUE em paidOrder e resolver duplicatas antigas (se houver)
     try {
       const [idxRows] = await sequelize.query(

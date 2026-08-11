@@ -6,6 +6,7 @@ const Registration = sequelize.define('Registration', {
     type: { type: DataTypes.ENUM('ATLETA', 'ACOMPANHANTE'), allowNull: false },
     name: { type: DataTypes.STRING(120), allowNull: false },
     cpf: { type: DataTypes.STRING(14), allowNull: false, unique: true },
+    birthDate: { type: DataTypes.DATEONLY, allowNull: true, comment: 'Data de nascimento (YYYY-MM-DD)' },
     group: { type: DataTypes.STRING(120), allowNull: true },
     city: { type: DataTypes.STRING(120), allowNull: true },
     phone: { type: DataTypes.STRING(20), allowNull: true },

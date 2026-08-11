@@ -72,6 +72,21 @@ app.engine(
     partialsDir: path.join(__dirname, '..', 'views', 'partials'),
     helpers: {
       eq: (a, b) => a === b,
+      formatDateBR: (val) => {
+        if (!val) return '';
+        const s = String(val).trim();
+        if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+          const [y, m, d] = s.split('-');
+          return `${d}/${m}/${y}`;
+        }
+        if (typeof val.toISOString === 'function') {
+          const y = val.getFullYear();
+          const m = String(val.getMonth() + 1).padStart(2, '0');
+          const d = String(val.getDate()).padStart(2, '0');
+          return `${d}/${m}/${y}`;
+        }
+        return s;
+      },
       isImage: (type, filePath, mimeType, originalName) => {
         const t = (type || '').toString().toLowerCase();
         if (t === 'image') return true;

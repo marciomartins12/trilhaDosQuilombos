@@ -58,6 +58,19 @@
             autocomplete="off" />
         </div>
         <div class="form__group">
+          <div class="birthdate-row">
+            <div class="birthdate-row__input">
+              <label for="birthDate">Data de Nascimento</label>
+              <input id="birthDate" name="birthDate" type="text" inputmode="numeric" placeholder="DD/MM/AAAA"
+                maxlength="10" autocomplete="bday" aria-describedby="birthDate-age birthDate-error" />
+            </div>
+            <div class="birthdate-row__age">
+              <span class="birthdate-age" id="birthDate-age" aria-live="polite">Idade: —</span>
+            </div>
+          </div>
+          <p id="birthDate-error" class="alert alert--error hidden" aria-live="polite"></p>
+        </div>
+        <div class="form__group">
           <label for="group">Grupo</label>
           <input id="group" name="group" type="text" placeholder="Seu grupo (opcional)" />
         </div>

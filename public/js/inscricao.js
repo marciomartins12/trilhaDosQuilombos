@@ -298,4 +298,114 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
   }
+
+  // ========= Data de Nascimento: máscara DD/MM/AAAA + validação + idade =========
+  const birthDateInput = document.getElementById('birthDate');
+  const birthDateAgeEl = document.getElementById('birthDate-age');
+  const birthDateErrorEl = document.getElementById('birthDate-error');
+  if (birthDateInput) {
+    function formatDateBR(raw) {
+      const digits = onlyDigits(raw).slice(0, 8);
+      const parts = [];
+      if (digits.length > 0) parts.push(digits.substring(0, 2));
+      if (digits.length > 2) parts.push(digits.substring(2, 4));
+      if (digits.length > 4) parts.push(digits.substring(4, 8));
+      return parts.join('/');
+    }
+
+    function isValidDateBR(raw) {
+      const digits = onlyDigits(raw);
+      if (digits.length !== 8) return null;
+      const d = parseInt(digits.substring(0, 2), 10);
+      const m = parseInt(digits.substring(2, 4), 10);
+      const y = parseInt(digits.substring(4, 8), 10);
+      if (!y || !m || !d || m < 1 || m > 12) return null;
+      const dmy = new Date(y, m - 1, d);
+      const invalid = dmy.getFullYear() !== y || dmy.getMonth() !== m - 1 || dmy.getDate() !== d;
+      if (invalid) return null;
+      // Data não pode ser no futuro
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      if (dmy.getTime() > today.getTime()) return null;
+      // Idade mínima = 5 anos (criança muito nova não participa) e máxima razoável 122 anos
+      const age = calcAge(dmy);
+      if (age < 5 || age > 122) return null;
+      return { d, m, y, date: dmy, age };
+    }
+
+    function calcAge(birth) {
+      const today = new Date();
+      let years = today.getFullYear() - birth.getFullYear();
+      const months = today.getMonth() - birth.getMonth();
+      if (months < 0 || (months === 0 && today.getDate() < birth.getDate())) years -= 1;
+      return years;
+    }
+
+    function updateBirthDateUI() {
+      const valid = isValidDateBR(birthDateInput.value);
+      const parent = birthDateAgeEl && birthDateAgeEl.parentElement;
+      if (!valid) {
+        if (birthDateAgeEl) birthDateAgeEl.textContent = 'Idade: —';
+        parent && parent.classList.remove('is-valid', 'is-invalid');
+        if (birthDateErrorEl) birthDateErrorEl.classList.add('hidden');
+        birthDateInput.setCustomValidity('');
+        return;
+      }
+      birthDateAgeEl.textContent = `Idade: ${valid.age} ano${valid.age === 1 ? '' : 's'}`;
+      parent && parent.classList.add('is-valid');
+      parent && parent.classList.remove('is-invalid');
+      birthDateInput.setCustomValidity('');
+    }
+
+    birthDateInput.addEventListener('input', () => {
+      const caret = birthDateInput.selectionStart;
+      const before = birthDateInput.value;
+      birthDateInput.value = formatDateBR(birthDateInput.value);
+      // Move cursor p/ final (mantém UX de digitação simples)
+      try { birthDateInput.setSelectionRange(birthDateInput.value.length, birthDateInput.value.length); } catch (_) { }
+      updateBirthDateUI();
+    });
+
+    birthDateInput.addEventListener('paste', (e) => {
+      const cd = e.clipboardData || window.clipboardData;
+      if (cd && typeof cd.getData === 'function') {
+        e.preventDefault();
+        const txt = cd.getData('text');
+        birthDateInput.value = formatDateBR(txt);
+        updateBirthDateUI();
+      }
+    });
+
+    birthDateInput.addEventListener('blur', () => {
+      const digits = onlyDigits(birthDateInput.value);
+      if (!digits) {
+        // Campo vazio: ok (não obrigatório por enquanto)
+        if (birthDateAgeEl) birthDateAgeEl.textContent = 'Idade: —';
+        const parent = birthDateAgeEl && birthDateAgeEl.parentElement;
+        parent && parent.classList.remove('is-valid', 'is-invalid');
+        if (birthDateErrorEl) birthDateErrorEl.classList.add('hidden');
+        birthDateInput.setCustomValidity('');
+        return;
+      }
+      const valid = isValidDateBR(birthDateInput.value);
+      const parent = birthDateAgeEl && birthDateAgeEl.parentElement;
+      if (!valid) {
+        const msg = 'Data de nascimento inválida. Use DD/MM/AAAA.';
+        birthDateInput.setCustomValidity(msg);
+        if (birthDateErrorEl) {
+          birthDateErrorEl.textContent = msg;
+          birthDateErrorEl.classList.remove('hidden');
+        }
+        if (birthDateAgeEl) birthDateAgeEl.textContent = 'Idade: inválida';
+        parent && parent.classList.add('is-invalid');
+        parent && parent.classList.remove('is-valid');
+        birthDateInput.reportValidity();
+      } else {
+        updateBirthDateUI();
+      }
+    });
+
+    // Atualiza UI inicial caso o navegador restaure o campo
+    updateBirthDateUI();
+  }
 });

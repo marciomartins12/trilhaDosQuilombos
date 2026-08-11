@@ -2077,6 +2077,52 @@ body.no-scroll {
   justify-content: flex-end;
 }
 
+/* ===== Campo Data de Nascimento (DD/MM/AAAA + idade ao lado) ===== */
+.birthdate-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.birthdate-row__input {
+  flex: 1 1 200px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.birthdate-row__input label {
+  margin-bottom: 0 !important;
+}
+.birthdate-row__age {
+  flex: 0 0 auto;
+  min-width: 120px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(247, 183, 51, 0.12);
+  border: 1px solid rgba(247, 183, 51, 0.45);
+  color: #ffe7ad;
+  font-weight: 700;
+  font-size: 0.95rem;
+  white-space: nowrap;
+}
+.birthdate-age {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.birthdate-age.is-valid { color: #b2ffb2; border-color: rgba(178, 255, 178, 0.45); background: rgba(178, 255, 178, 0.08); }
+.birthdate-age.is-invalid { color: #ffb2b2; border-color: rgba(255, 115, 115, 0.6); background: rgba(229, 115, 115, 0.12); }
+
+@media (max-width: 480px) {
+  .birthdate-row { gap: 8px; }
+  .birthdate-row__age { width: 100%; min-height: 36px; }
+}
+
 .alert {
   background: rgba(255, 255, 255, 0.12);
   border: 1px solid rgba(255, 255, 255, 0.3);
