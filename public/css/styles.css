@@ -4,30 +4,34 @@
   --secondary: hsl(45 100% 50%);
   --text: #ffffff;
 
-  /* Texturas — duas camadas de background-image: WebP primeiro + PNG fallback.
-     Navegadores modernos exibem a primeira (WebP).
-     Como ambos possuem transparência, eles se acumulam para efeito visual.
-     Para fallback 100% garantido mesmo em navegadores antigos,
-     uma classe .no-webp é adicionada via JS e remove o WebP. */
-  --texture-mato:
-    linear-gradient(rgba(2, 73, 2, 0.86), rgb(47 18 0 / 86%)),
+  /* =====================================================
+     NOVA ARQUITETURA DE FUNDO (1 única floresta FIXA):
+     1) --texture-mato-only → FLORESTA APENAS. Fica no BODY.
+     2) --tint-section      → GRADIENTE VERDE→MARROM. Cada seção
+                              põe ISSO por cima da floresta do body.
+     3) --texture-hero      → Primeira seção (hero) tem fundo
+                              PRÓPRIO e SÓLIDO, não vê a floresta.
+     WebP SEMPRE primeiro, PNG fallback navegadores antigos.
+     A classe .no-webp (detectada via inline JS) remove o WebP.
+     ===================================================== */
+  --texture-mato-only:
     url('/public/img/fundoMato.webp'),
     url('/public/img/fundoMato.png');
 
+  --tint-section:
+    linear-gradient(rgba(2, 73, 2, 0.86), rgb(47 18 0 / 86%));
+
   --texture-hero:
-    linear-gradient(180deg, rgba(0, 58, 0, 0.699) 0%, rgba(247, 182, 51, 0.555) 100%),
+    linear-gradient(180deg, rgba(0, 58, 0, 0.86) 0%, rgba(247, 182, 51, 0.62) 100%),
     url('/public/img/peixefundo.webp'),
     url('/public/img/peixefundo.png');
 }
 
-/* Fallback navegadores SEM suporte WebP (detectado via modernizr simples no layout). */
+/* Fallback navegadores SEM WebP */
 .no-webp {
-  --texture-mato:
-    linear-gradient(rgba(2, 73, 2, 0.86), rgb(47 18 0 / 86%)),
-    url('/public/img/fundoMato.png');
-
+  --texture-mato-only: url('/public/img/fundoMato.png');
   --texture-hero:
-    linear-gradient(180deg, rgba(0, 58, 0, 0.699) 0%, rgba(247, 182, 51, 0.555) 100%),
+    linear-gradient(180deg, rgba(0, 58, 0, 0.86) 0%, rgba(247, 182, 51, 0.62) 100%),
     url('/public/img/peixefundo.png');
 }
 
@@ -41,22 +45,32 @@ body {
   overflow-x: hidden;
 }
 
+/* ======= A FLORESTA FICA AQUI — ÚNICA, FIXA, PARA TODA A PÁGINA ======= */
 body {
   margin: 0;
   font-family: 'Poppins', system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, 'Helvetica Neue', Arial, sans-serif;
   color: var(--text);
-  background: var(--primary-700);
+
+  /* Floresta fixa de fundo + cor sólida de fallback para antes de carregar */
+  background-color: rgb(35 29 5);
+  background-image: var(--texture-mato-only);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+
+  /* Mobile (<= 767px): attachment scroll (evita bug renderização) */
   background-attachment: scroll;
 }
 
-/* Background fixed só em telas MAIORES que 768px — mobile evita falhas de renderização. */
+/* Desktop (>= 768px): attachment FIXED de verdade — efeito parallax suave e 1 única floresta */
 @media (min-width: 768px) {
   body { background-attachment: fixed; }
 }
 
-
+/* Admin pages: remove a floresta para fundo verde limpo estilo dashboard */
 .admin-page {
-  background: var(--primary-700) !important;
+  background-image: none !important;
+  background-color: var(--primary-700) !important;
   background-attachment: initial;
 }
 
@@ -606,18 +620,25 @@ body.no-scroll {
   }
 }
 
-/* Hero */
+/* Hero — primeira seção NÃO TEM a floresta. Usa fundo PRÓPRIO SÓLIDO
+   (peixe + gradiente dourado), e COBRE a floresta do body. */
 .hero {
   min-height: calc(100vh - 56px);
   display: grid;
   place-items: center;
   padding: 20px;
   position: relative;
-  /* Combinação: gradiente por cima da imagem somente na primeira seção */
+
+  /* Cor de fallback SÓLIDA (verde escuro + dourado) — cobre a floresta
+     do body enquanto a textura do peixe carrega, para nunca aparecer
+     o "mato" por baixo da primeira seção. */
+  background-color: rgb(2 44 2);
   background-image: var(--texture-hero);
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
+  /* Mobile: não repetir fixed no hero — usa o body global como base */
+  background-attachment: scroll;
 }
 
 .hero::before {
@@ -779,11 +800,7 @@ body.no-scroll {
 
 /* Novo rodapé com dados do .env */
 .site-footer {
-  background-image: var(--texture-mato);
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-  background-attachment: fixed;
+  background-image: var(--tint-section);
   color: var(--gray-100);
   padding: 32px 24px 20px;
 }
@@ -941,31 +958,19 @@ body.no-scroll {
   }
 }
 
-/* Seções abaixo do hero */
+/* Seções abaixo do hero — só o gradiente sobre a floresta do body */
 .section {
   padding: 32px 20px 56px;
-  background-image: var(--texture-mato);
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-  background-attachment: fixed;
+  background-image: var(--tint-section);
 }
 
 #pagamento.section,
 #card.section {
-  background-image: var(--texture-mato);
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-  background-attachment: fixed;
+  background-image: var(--tint-section);
 }
 
 .about {
-  background-image: var(--texture-mato);
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-  background-attachment: fixed;
+  background-image: var(--tint-section);
 }
 
 .section__header {
@@ -1141,11 +1146,7 @@ body.no-scroll {
 
 /* === CTA Inscrição === */
 .cta {
-  background-image: var(--texture-mato);
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-  background-attachment: fixed;
+  background-image: var(--tint-section);
 }
 
 .cta__content {
@@ -1410,11 +1411,7 @@ body.no-scroll {
 
 /* === Detalhes da Trilha === */
 .details {
-  background-image: var(--texture-mato);
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-  background-attachment: fixed;
+  background-image: var(--tint-section);
 }
 
 .details__grid {
@@ -1957,20 +1954,12 @@ body.no-scroll {
 
 /* === Inscrição: Formulário com visual de card azul === */
 #inscricao.section {
-  background-image: var(--texture-mato);
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-  background-attachment: fixed;
+  background-image: var(--tint-section);
 }
 
 /* === Galeria pública: fundo totalmente azul na seção === */
 #galeria.section {
-  background-image: var(--texture-mato);
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-  background-attachment: fixed;
+  background-image: var(--tint-section);
 }
 
 .card {
@@ -3137,67 +3126,46 @@ body.no-scroll {
 .whatsapp-panel--payment { margin-top: 18px; }
 
 /* =========================================================
-   FIX MOBILE: background-attachment: fixed BUG + Low-BW
-   Muitos navegadores móveis (Chrome antigo, Samsung Internet,
-   Safari iOS <14) não renderizam direito MÚLTIPLAS camadas
-   de background-image com attachment:fixed — aparece só o
-   fundo sólido, sem textura nem degradê. Solução: em telas
-   até 767px (mobile) trocar tudo por scroll e garantir um
-   background-color visível IMEDIATAMENTE antes do carregamento
-   da textura (nunca fica tela vazia).
+   MOBILE FIX (nova arquitetura 1 única floresta no body):
+   O body já usa attachment:scroll para mobile (<= 767px).
+   Ajustes finos de desempenho:
+   - Remove múltiplos downloads em redes lentas (prefers-reduced-data)
+   - Prioriza pintura imediata, sem esperar textura
+   - Hero: mantém background-color para cobrir a floresta do body
    ========================================================= */
 @media (max-width: 767px) {
-  body,
-  .hero,
-  .site-footer,
+  body {
+    /* Em mobile, garantimos cor sólida de fallback IMEDIATA para o caso
+       da rede cancelar a transferência da floresta (nunca fica "tela vazia") */
+    background-color: rgb(35 29 5);
+  }
+  /* Sessões: como só usam gradiente (já leve), garantimos o tint por cima */
   .section,
+  .site-footer,
+  .about,
+  .cta,
+  .details,
   #pagamento.section,
   #card.section,
   #inscricao.section,
-  #galeria.section,
-  .about,
-  .cta,
-  .details {
-    background-attachment: scroll !important;
-    /* Cor sólida intermediária para aparecer INSTANTANEAMENTE
-       enquanto a textura baixa — evita "só verde aparecendo" */
-    background-color: rgb(35 29 5);
+  #galeria.section {
+    background-color: transparent;
   }
-  /* Também garante que a textura (última camada do var) seja
-     carregada no paint primeiro; prioriza menor latência */
-  .hero,
-  .site-footer,
-  .section,
-  .about,
-  .cta,
-  .details {
-    will-change: background-image;
+  .hero {
+    background-color: rgb(2 44 2); /* cobre a floresta do body no topo */
+    background-attachment: scroll;
   }
 }
 
-/* Mobile MUITO lento (3G ou Android 8-): desativa múltiplas camadas,
-   fica só WebP — 1 requisição só e pinta muito mais rápido */
+/* Mobile com dados reduzidos (3G, Android 8-): pular PNG fallback
+   (fica só WebP no body — 1 única requisição de textura) */
 @media (max-width: 767px) and (prefers-reduced-data: reduce) {
-  body,
-  .site-footer,
-  .section,
-  #pagamento.section,
-  #card.section,
-  #inscricao.section,
-  #galeria.section,
-  .about,
-  .cta,
-  .details {
-    background-image:
-      linear-gradient(rgba(2, 73, 2, 0.9), rgb(47 18 0 / 92%)),
-      url('/public/img/fundoMato.webp');
-    background-size: cover;
-    background-repeat: no-repeat;
+  body {
+    background-image: url('/public/img/fundoMato.webp');
   }
   .hero {
     background-image:
       linear-gradient(180deg, rgba(0, 58, 0, 0.74) 0%, rgba(247, 182, 51, 0.6) 100%),
       url('/public/img/peixefundo.webp');
-    background-size: cover;
   }
 }
