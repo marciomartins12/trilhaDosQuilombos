@@ -22,6 +22,45 @@ let compression;
 try {
   compression = require('compression');
 } catch (_) { compression = null; }
+const fs = require('fs');
+const crypto = require('crypto');
+
+function computeAssetVersion(assetPath) {
+  try {
+    const absolute = assetPath.startsWith('/')
+      ? path.join(__dirname, '..', assetPath)
+      : assetPath;
+    if (!fs.existsSync(absolute)) return Date.now().toString(36);
+    const stat = fs.statSync(absolute);
+    const raw = fs.readFileSync(absolute);
+    const hash = crypto.createHash('sha1');
+    hash.update(raw);
+    const hex = hash.digest('hex').slice(0, 10);
+    return `${stat.mtime.getTime().toString(36)}-${hex}`;
+  } catch (e) {
+    return Date.now().toString(36);
+  }
+}
+const isDev = String(process.env.NODE_ENV || 'development').toLowerCase().startsWith('dev');
+const _assetCache = new Map();
+function assetVersion(assetPath) {
+  if (isDev) {
+    return computeAssetVersion(assetPath);
+  }
+  if (_assetCache.has(assetPath)) return _assetCache.get(assetPath);
+  const v = computeAssetVersion(assetPath);
+  _assetCache.set(assetPath, v);
+  return v;
+}
+function assetUrl(assetPath) {
+  if (!assetPath) return '';
+  const clean = String(assetPath).trim();
+  if (!clean || clean.startsWith('http://') || clean.startsWith('https://') || clean.startsWith('//') || clean.startsWith('data:')) return clean;
+  const sep = clean.includes('?') ? '&' : '?';
+  const base = clean.startsWith('/') ? clean : `/${clean}`;
+  const ver = assetVersion(clean.replace(/^\/+/, ''));
+  return `${base}${sep}v=${ver}`;
+}
 
 // Initialize Express
 const app = express();
@@ -44,22 +83,42 @@ const staticDir = path.join(__dirname, '..', 'public');
 app.use('/public', express.static(staticDir, {
   maxAge: oneYear,
   immutable: true,
+  etag: true,
+  lastModified: true,
   setHeaders: (res, filePath, stat) => {
-    // Arquivos imutáveis: cache forte (1 ano com immutable)
     const ext = path.extname(filePath).toLowerCase();
+    if (isDev) {
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0');
+      res.setHeader('Pragma', 'no-cache');
+      res.setHeader('Expires', '0');
+      return;
+    }
     if (['.webp', '.jpg', '.jpeg', '.png', '.gif', '.svg', '.mp4', '.webm', '.woff2', '.woff', '.ttf', '.otf'].includes(ext)) {
       res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
     } else if (['.css', '.js', '.json'].includes(ext)) {
-      // CSS/JS: 1 semana (basta alterar nome do arquivo ou query param quando mudar)
-      res.setHeader('Cache-Control', 'public, max-age=604800');
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable, must-revalidate');
     } else {
-      res.setHeader('Cache-Control', 'public, max-age=3600');
+      res.setHeader('Cache-Control', 'public, max-age=3600, must-revalidate');
     }
   }
 }));
 // Fallback leve: 500KB por arquivo para compressão automática (se rodar sob proxy com gzip/brotli)
 app.use('/public', (req, res, next) => {
   res.setHeader('Accept-Ranges', 'bytes');
+  next();
+});
+
+// Cache bust middleware: se NODE_ENV = dev → forçar NO-STORE em HTML também
+app.use((req, res, next) => {
+  res.setHeader('Vary', 'Accept-Encoding, User-Agent');
+  if (isDev) {
+    const isHtml = !req.path.includes('.') || req.path.endsWith('.html') || req.path.endsWith('.htm');
+    if (isHtml || req.path === '/' || req.path.startsWith('/inscricao') || req.path.startsWith('/admin') || req.path.startsWith('/home')) {
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0, post-check=0, pre-check=0');
+      res.setHeader('Pragma', 'no-cache');
+      res.setHeader('Expires', '0');
+    }
+  }
   next();
 });
 
@@ -111,6 +170,9 @@ app.engine(
           return `/public/${safePath}`;
         }
         return `/media/gallery/${id}`;
+      },
+      asset: (assetPath) => {
+        try { return assetUrl(assetPath); } catch (_) { return assetPath || ''; }
       },
     },
   })
