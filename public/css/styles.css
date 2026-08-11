@@ -3159,6 +3159,23 @@ body.no-scroll {
     background-color: rgb(2 44 2); /* cobre a floresta do body no topo */
     background-attachment: scroll;
   }
+
+  /* ===== Mobile: desliga zoom de focus no iOS/Safari/Chrome Android =====
+     Regra obrigatória: iOS aplica zoom automático se input tiver font-size
+     MENOR que 16px. Forçamos 16px MÍNIMO em todos os campos para NUNCA
+     dar aquele "pulinho de zoom" ao clicar para digitar. */
+  .input,
+  .filter-bar__input,
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+  }
+  /* Evita iOS dar zoom no viewport ao focar (defesa extra) */
+  body { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 }
 
 /* Mobile com dados reduzidos (3G, Android 8-): pular PNG fallback
