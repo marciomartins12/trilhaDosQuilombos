@@ -15,15 +15,23 @@ const dbPass = process.env.DB_PASSWORD ?? '';
 const dbHost = requireEnv('DB_HOST');
 const dbPort = Number(requireEnv('DB_PORT'));
 
+// SSL opcional para bancos gerenciados (KingHost Managed DB, etc.)
+const dbSslRaw = String(process.env.DB_SSL || '').toLowerCase();
+const dbSsl = dbSslRaw === 'true' || dbSslRaw === '1';
+
+const dialectOptions = {};
+if (dbSsl) {
+  dialectOptions.ssl = { require: true, rejectUnauthorized: false };
+}
+
 const sequelize = new Sequelize(dbName, dbUser, dbPass, {
   host: dbHost,
   port: dbPort,
   dialect: 'mysql',
-  logging: false,
+  logging: String(process.env.NODE_ENV || '').toLowerCase().startsWith('prod') ? false : console.log,
   pool: { max: 10, min: 0, idle: 10000, acquire: 30000 },
-  dialectOptions: {
-    ssl: false,
-  },
+  timezone: process.env.TIMEZONE || '-03:00',
+  dialectOptions,
 });
 
 module.exports = sequelize;

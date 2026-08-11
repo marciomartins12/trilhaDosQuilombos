@@ -16,11 +16,52 @@ const { initDb, sequelize } = require('./models');
 const session = require('express-session');
 const SequelizeStore = require('connect-session-sequelize')(session.Store);
 
+// Compressão gzip/brotli de respostas (CSS/HTML/JS/SVG podem ficar 60%+ menores)
+// Muito importante para mobile 4G/3G onde banda é menor.
+let compression;
+try {
+  compression = require('compression');
+} catch (_) { compression = null; }
+
 // Initialize Express
 const app = express();
 
-// Static files
-app.use('/public', express.static(path.join(__dirname, '..', 'public')));
+if (compression) {
+  app.use(compression({
+    threshold: 1024,          // comprime só acima de 1KB (evita overhead)
+    level: process.env.NODE_ENV === 'production' ? 9 : 6,
+    brotli: { enabled: true, quality: 5, lgwin: 22 }, // brotli + rápido
+    filter: (req, res) => {
+      if (req.headers['x-no-compression']) return false;
+      return compression.filter(req, res);
+    }
+  }));
+}
+
+// Static files com cache agressivo para recursos imutáveis (imagens, CSS, JS, fontes)
+const oneYear = 60 * 60 * 24 * 365 * 1000;
+const staticDir = path.join(__dirname, '..', 'public');
+app.use('/public', express.static(staticDir, {
+  maxAge: oneYear,
+  immutable: true,
+  setHeaders: (res, filePath, stat) => {
+    // Arquivos imutáveis: cache forte (1 ano com immutable)
+    const ext = path.extname(filePath).toLowerCase();
+    if (['.webp', '.jpg', '.jpeg', '.png', '.gif', '.svg', '.mp4', '.webm', '.woff2', '.woff', '.ttf', '.otf'].includes(ext)) {
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    } else if (['.css', '.js', '.json'].includes(ext)) {
+      // CSS/JS: 1 semana (basta alterar nome do arquivo ou query param quando mudar)
+      res.setHeader('Cache-Control', 'public, max-age=604800');
+    } else {
+      res.setHeader('Cache-Control', 'public, max-age=3600');
+    }
+  }
+}));
+// Fallback leve: 500KB por arquivo para compressão automática (se rodar sob proxy com gzip/brotli)
+app.use('/public', (req, res, next) => {
+  res.setHeader('Accept-Ranges', 'bytes');
+  next();
+});
 
 // Handlebars setup
 app.engine(

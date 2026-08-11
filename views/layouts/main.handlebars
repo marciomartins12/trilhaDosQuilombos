@@ -2,11 +2,31 @@
 <html lang="pt-br">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{{pageTitle}}</title>
-    <link rel="icon" type="image/svg+xml" href="/public/img/favicon-bike.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#024902" />
+    <!-- Preconnect critical origins early -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <title>{{pageTitle}}</title>
+    <link rel="icon" type="image/svg+xml" href="/public/img/favicon-bike.svg" />
+    <!-- Preload textura + peixe para mobile pintar mais rápido (LCP / first paint) -->
+    <link rel="preload" as="image" fetchpriority="high" href="/public/img/fundoMato.webp" type="image/webp" />
+    <link rel="preload" as="image" fetchpriority="high" href="/public/img/peixefundo.webp" type="image/webp" />
+
+    <!-- Detecção INLINE de WebP (antes de carregar CSS). Adiciona .webp ou .no-webp
+         no <html> para o :root saber qual textura usar — resolve o problema de textura
+         não aparecer em celulares com navegador Android/Samsung antigo sem WebP. -->
+    <script>
+      (function () {
+        try {
+          var w = new Image();
+          w.onload = function () { document.documentElement.classList.add('webp'); };
+          w.onerror = function () { document.documentElement.classList.add('no-webp'); };
+          w.src = 'data:image/webp;base64,UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA';
+        } catch (e) { document.documentElement.classList.add('no-webp'); }
+      })();
+    </script>
+
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800;900&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&subset=cyrillic&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/public/css/styles.css" />

@@ -3,6 +3,32 @@
   --primary-700: #024902;
   --secondary: hsl(45 100% 50%);
   --text: #ffffff;
+
+  /* Texturas — duas camadas de background-image: WebP primeiro + PNG fallback.
+     Navegadores modernos exibem a primeira (WebP).
+     Como ambos possuem transparência, eles se acumulam para efeito visual.
+     Para fallback 100% garantido mesmo em navegadores antigos,
+     uma classe .no-webp é adicionada via JS e remove o WebP. */
+  --texture-mato:
+    linear-gradient(rgba(2, 73, 2, 0.86), rgb(47 18 0 / 86%)),
+    url('/public/img/fundoMato.webp'),
+    url('/public/img/fundoMato.png');
+
+  --texture-hero:
+    linear-gradient(180deg, rgba(0, 58, 0, 0.699) 0%, rgba(247, 182, 51, 0.555) 100%),
+    url('/public/img/peixefundo.webp'),
+    url('/public/img/peixefundo.png');
+}
+
+/* Fallback navegadores SEM suporte WebP (detectado via modernizr simples no layout). */
+.no-webp {
+  --texture-mato:
+    linear-gradient(rgba(2, 73, 2, 0.86), rgb(47 18 0 / 86%)),
+    url('/public/img/fundoMato.png');
+
+  --texture-hero:
+    linear-gradient(180deg, rgba(0, 58, 0, 0.699) 0%, rgba(247, 182, 51, 0.555) 100%),
+    url('/public/img/peixefundo.png');
 }
 
 * {
@@ -20,7 +46,12 @@ body {
   font-family: 'Poppins', system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, 'Helvetica Neue', Arial, sans-serif;
   color: var(--text);
   background: var(--primary-700);
-  background-attachment: fixed;
+  background-attachment: scroll;
+}
+
+/* Background fixed só em telas MAIORES que 768px — mobile evita falhas de renderização. */
+@media (min-width: 768px) {
+  body { background-attachment: fixed; }
 }
 
 
@@ -583,7 +614,7 @@ body.no-scroll {
   padding: 20px;
   position: relative;
   /* Combinação: gradiente por cima da imagem somente na primeira seção */
-  background-image: linear-gradient(180deg, rgba(0, 58, 0, 0.699) 0%, rgba(247, 182, 51, 0.555) 100%), url('/public/img/peixefundo.png');
+  background-image: var(--texture-hero);
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
@@ -746,17 +777,13 @@ body.no-scroll {
   margin-left: 8px;
 }
 
-/* Footer (usamos site-footer e variações; removidos estilos legados .footer, .footer__content) */
-
 /* Novo rodapé com dados do .env */
 .site-footer {
-  background-image:
-    linear-gradient(rgba(2, 73, 2, 0.86), rgb(47 18 0 / 86%)),
-    url('/public/img/fundoMato.png');
-  background-size: cover, cover;
-  background-position: center, center;
-  background-repeat: no-repeat, no-repeat;
-  background-attachment: fixed, fixed;
+  background-image: var(--texture-mato);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
   color: var(--gray-100);
   padding: 32px 24px 20px;
 }
@@ -917,34 +944,28 @@ body.no-scroll {
 /* Seções abaixo do hero */
 .section {
   padding: 32px 20px 56px;
-  background-image:
-    linear-gradient(rgba(2, 73, 2, 0.86), rgb(47 18 0 / 86%)),
-    url('/public/img/fundoMato.png');
-  background-size: cover, cover;
-  background-position: center, center;
-  background-repeat: no-repeat, no-repeat;
-  background-attachment: fixed, fixed;
+  background-image: var(--texture-mato);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
 }
 
 #pagamento.section,
 #card.section {
-  background-image:
-    linear-gradient(rgba(2, 73, 2, 0.86), rgb(47 18 0 / 86%)),
-    url('/public/img/fundoMato.png');
-  background-size: cover, cover;
-  background-position: center, center;
-  background-repeat: no-repeat, no-repeat;
-  background-attachment: fixed, fixed;
+  background-image: var(--texture-mato);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
 }
 
 .about {
-  background-image:
-    linear-gradient(rgba(2, 73, 2, 0.86), rgb(47 18 0 / 86%)),
-    url('/public/img/fundoMato.png');
-  background-size: cover, cover;
-  background-position: center, center;
-  background-repeat: no-repeat, no-repeat;
-  background-attachment: fixed, fixed;
+  background-image: var(--texture-mato);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
 }
 
 .section__header {
@@ -1120,13 +1141,11 @@ body.no-scroll {
 
 /* === CTA Inscrição === */
 .cta {
-  background-image:
-    linear-gradient(rgba(2, 73, 2, 0.86), rgb(47 18 0 / 86%)),
-    url('/public/img/fundoMato.png');
-  background-size: cover, cover;
-  background-position: center, center;
-  background-repeat: no-repeat, no-repeat;
-  background-attachment: fixed, fixed;
+  background-image: var(--texture-mato);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
 }
 
 .cta__content {
@@ -1391,13 +1410,11 @@ body.no-scroll {
 
 /* === Detalhes da Trilha === */
 .details {
-  background-image:
-    linear-gradient(rgba(2, 73, 2, 0.86), rgb(47 18 0 / 86%)),
-    url('/public/img/fundoMato.png');
-  background-size: cover, cover;
-  background-position: center, center;
-  background-repeat: no-repeat, no-repeat;
-  background-attachment: fixed, fixed;
+  background-image: var(--texture-mato);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
 }
 
 .details__grid {
@@ -1940,24 +1957,20 @@ body.no-scroll {
 
 /* === Inscrição: Formulário com visual de card azul === */
 #inscricao.section {
-  background-image:
-    linear-gradient(rgba(2, 73, 2, 0.86), rgb(47 18 0 / 86%)),
-    url('/public/img/fundoMato.png');
-  background-size: cover, cover;
-  background-position: center, center;
-  background-repeat: no-repeat, no-repeat;
-  background-attachment: fixed, fixed;
+  background-image: var(--texture-mato);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
 }
 
 /* === Galeria pública: fundo totalmente azul na seção === */
 #galeria.section {
-  background-image:
-    linear-gradient(rgba(2, 73, 2, 0.86), rgb(47 18 0 / 86%)),
-    url('/public/img/fundoMato.png');
-  background-size: cover, cover;
-  background-position: center, center;
-  background-repeat: no-repeat, no-repeat;
-  background-attachment: fixed, fixed;
+  background-image: var(--texture-mato);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
 }
 
 .card {
@@ -3122,3 +3135,69 @@ body.no-scroll {
 }
 .whatsapp-panel .btn--primary { width: auto; margin: 0; color: #0b2040; }
 .whatsapp-panel--payment { margin-top: 18px; }
+
+/* =========================================================
+   FIX MOBILE: background-attachment: fixed BUG + Low-BW
+   Muitos navegadores móveis (Chrome antigo, Samsung Internet,
+   Safari iOS <14) não renderizam direito MÚLTIPLAS camadas
+   de background-image com attachment:fixed — aparece só o
+   fundo sólido, sem textura nem degradê. Solução: em telas
+   até 767px (mobile) trocar tudo por scroll e garantir um
+   background-color visível IMEDIATAMENTE antes do carregamento
+   da textura (nunca fica tela vazia).
+   ========================================================= */
+@media (max-width: 767px) {
+  body,
+  .hero,
+  .site-footer,
+  .section,
+  #pagamento.section,
+  #card.section,
+  #inscricao.section,
+  #galeria.section,
+  .about,
+  .cta,
+  .details {
+    background-attachment: scroll !important;
+    /* Cor sólida intermediária para aparecer INSTANTANEAMENTE
+       enquanto a textura baixa — evita "só verde aparecendo" */
+    background-color: rgb(35 29 5);
+  }
+  /* Também garante que a textura (última camada do var) seja
+     carregada no paint primeiro; prioriza menor latência */
+  .hero,
+  .site-footer,
+  .section,
+  .about,
+  .cta,
+  .details {
+    will-change: background-image;
+  }
+}
+
+/* Mobile MUITO lento (3G ou Android 8-): desativa múltiplas camadas,
+   fica só WebP — 1 requisição só e pinta muito mais rápido */
+@media (max-width: 767px) and (prefers-reduced-data: reduce) {
+  body,
+  .site-footer,
+  .section,
+  #pagamento.section,
+  #card.section,
+  #inscricao.section,
+  #galeria.section,
+  .about,
+  .cta,
+  .details {
+    background-image:
+      linear-gradient(rgba(2, 73, 2, 0.9), rgb(47 18 0 / 92%)),
+      url('/public/img/fundoMato.webp');
+    background-size: cover;
+    background-repeat: no-repeat;
+  }
+  .hero {
+    background-image:
+      linear-gradient(180deg, rgba(0, 58, 0, 0.74) 0%, rgba(247, 182, 51, 0.6) 100%),
+      url('/public/img/peixefundo.webp');
+    background-size: cover;
+  }
+}

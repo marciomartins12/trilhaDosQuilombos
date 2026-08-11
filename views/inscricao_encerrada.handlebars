@@ -1,4 +1,15 @@
 <style>
+  :root {
+    --texture-mato:
+      linear-gradient(rgba(2, 73, 2, 0.86), rgb(47 18 0 / 86%)),
+      url('/public/img/fundoMato.webp'),
+      url('/public/img/fundoMato.png');
+  }
+  html.no-webp {
+    --texture-mato:
+      linear-gradient(rgba(2, 73, 2, 0.86), rgb(47 18 0 / 86%)),
+      url('/public/img/fundoMato.png');
+  }
   .closed-page {
     min-height: 85vh;
     display: flex;
@@ -8,13 +19,17 @@
     font-family: 'Poppins', sans-serif;
     position: relative;
     overflow: hidden;
-    background-image:
-      linear-gradient(rgba(2, 73, 2, 0.86), rgb(47 18 0 / 86%)),
-      url('/public/img/fundoMato.png');
-    background-size: cover, cover;
-    background-position: center, center;
-    background-repeat: no-repeat, no-repeat;
-    background-attachment: fixed, fixed;
+    background-image: var(--texture-mato);
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-attachment: fixed;
+  }
+  @media (max-width: 767px) {
+    .closed-page {
+      background-attachment: scroll !important;
+      background-color: rgb(35 29 5);
+    }
   }
 
   /* Efeito de fundo sutil */
