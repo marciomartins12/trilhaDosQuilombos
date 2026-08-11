@@ -1746,21 +1746,25 @@ body.no-scroll {
   }
 }
 
-/* Cards de cada item do kit */
+/* Cards de cada item do kit — tamanho SIMÉTRICO e alinhamento pixel-perfect */
 .perks-list li {
   position: relative;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.08));
   border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: 14px;
-  padding: 14px 14px 14px 14px;
+  padding: 14px;
   display: flex;
-  align-items: flex-start;
+  align-items: center;          /* alinha ÍCONE + TEXTO verticalmente no centro */
   gap: 12px;
   color: #fff;
   font-weight: 600;
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
   transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease, background 0.25s ease;
   overflow: hidden;
+  /* Altura mínima suficiente para 2 linhas de texto + padding.
+     0.95rem × 1.3 × 2 linhas = 2.47rem ≈ 40px + 2×14px padding = 68px.
+     Bota 90px para sobrar e acomodar 2 linhas SEMPRE sem overflow. */
+  min-height: 90px;
 }
 
 .perks-list li::before {
@@ -1813,10 +1817,10 @@ body.no-scroll {
 
 .perk__text {
   flex: 1;
-  line-height: 1.4;
-  padding-top: 10px;
   font-size: 0.95rem;
+  line-height: 1.3;
   letter-spacing: 0.1px;
+  min-width: 0;               /* evita texto longo empurrar o ícone em grids */
 }
 
 .perks-list li:hover {
