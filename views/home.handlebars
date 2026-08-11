@@ -74,7 +74,10 @@
       <h3 class="details__subtitle">Mapa do Percurso</h3>
       <div class="details__map">
         <div class="video-preview" id="mapVideoPreview" aria-label="Prévia do vídeo do mapa do percurso">
-          <img src="/public/img/rota.jpeg" alt="Preview do vídeo do mapa do percurso" class="video-preview__image" />
+          <picture>
+            <source srcset="/public/img/rota.webp" type="image/webp" />
+            <img src="/public/img/rota.png" alt="Preview do vídeo do mapa do percurso" class="video-preview__image" />
+          </picture>
           <button type="button" class="video-preview__play" aria-label="Assistir vídeo do mapa">
             <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="currentColor"
               aria-hidden="true">
@@ -353,7 +356,7 @@
       video.playsInline = true;
       video.preload = 'none';
       const source = document.createElement('source');
-      source.src = '/public/img/videoRota.MP4';
+      source.src = '/public/img/videoRota.mp4';
       source.type = 'video/mp4';
       video.appendChild(source);
       preview.replaceWith(video);

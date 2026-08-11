@@ -10,7 +10,7 @@ const targets = [
   { file: 'moldeCard.png',                quality: 80, maxWidth: 1200, force: true },
   { file: 'logo.png',                     quality: 80, maxWidth: 1200, force: true },
   { file: 'modeloPraExibir NoCardDeBaixar.png', quality: 78, maxWidth: 1200, force: true },
-  { file: 'rota.jpeg',                    quality: 82, maxWidth: 1600, force: true, toFormat: 'jpeg' },
+  { file: 'rota.png',                     quality: 82, maxWidth: 1600, force: true },
 ];
 
 function toKB(bytes) { return Math.round(bytes / 1024) + ' KB'; }
