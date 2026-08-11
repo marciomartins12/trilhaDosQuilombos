@@ -174,6 +174,9 @@ app.use((req, res, next) => {
 
 // Locals
 app.use((req, res, next) => {
+  const defaultWaGroup = 'https://chat.whatsapp.com/Dn3RghO98MS7x5Rvrkqkjp?s=sh&p=a&ilr=0';
+  const whatsappGroupUrl = String(process.env.WHATSAPP_GROUP_URL || defaultWaGroup).trim();
+  res.locals.whatsappGroupUrl = whatsappGroupUrl;
   res.locals.year = new Date().getFullYear();
   res.locals.footer = {
     brandTitle: process.env.SITE_TITLE,
@@ -195,6 +198,7 @@ app.use((req, res, next) => {
       }),
     whatsappText: process.env.WHATSAPP_TEXT,
     whatsappTextEncoded: encodeURIComponent(process.env.WHATSAPP_TEXT ),
+    whatsappGroupUrl,
     socialFacebook: process.env.SOCIAL_FACEBOOK,
     socialInstagram: process.env.SOCIAL_INSTAGRAM,
     socialTwitter: process.env.SOCIAL_TWITTER,

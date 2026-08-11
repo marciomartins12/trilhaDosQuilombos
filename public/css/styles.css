@@ -628,15 +628,18 @@ body.no-scroll {
   place-items: center;
   padding: 20px;
   position: relative;
-
+  isolation: isolate;
   /* Cor de fallback SÓLIDA (verde escuro + dourado) — cobre a floresta
      do body enquanto a textura do peixe carrega, para nunca aparecer
      o "mato" por baixo da primeira seção. */
   background-color: rgb(2 44 2);
   background-image: var(--texture-hero);
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
+  /* IMPORTANTE: --texture-hero tem 3 camadas: gradiente, peixe.webp, peixe.png.
+     Sempre declare 3 valores separados por vírgula; senão o navegador repete
+     a lista e duplica a imagem. */
+  background-size: cover, cover, cover;
+  background-position: center, center, center;
+  background-repeat: no-repeat, no-repeat, no-repeat;
   /* Mobile: não repetir fixed no hero — usa o body global como base */
   background-attachment: scroll;
 }
@@ -1945,10 +1948,11 @@ body.no-scroll {
 /* Ajuste de imagem do hero no desktop para reduzir zoom */
 @media (min-width: 1024px) {
   .hero {
-    /* gradient (primeira camada) cobre, imagem (segunda) usa contain */
-    background-size: cover, contain;
-    background-position: center, center right;
-    background-repeat: no-repeat, no-repeat;
+    /* --texture-hero = 3 camadas: [0] gradiente, [1] peixe.webp, [2] peixe.png.
+       Declare sempre 3 valores para size/position/repeat, senão DUPLICA. */
+    background-size: cover, cover, cover;
+    background-position: center, center, center;
+    background-repeat: no-repeat, no-repeat, no-repeat;
   }
 }
 

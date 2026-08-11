@@ -184,7 +184,6 @@ async function submit(req, res) {
     const amount = calcAmount(type);
     const reg = await Registration.create({ type, name, cpf: cpfDigits, group, city, phone: onlyDigits(phone), termsAccepted, amount, paymentStatus: 'pending' });
     req.session.flash = { type: 'info', message: 'Dados enviados para o banco de dados. Faça o pagamento para confirmar sua inscrição.' };
-    req.session.whInviteOnPayment = true;
     return res.redirect(`/inscricao/pagamento/${reg.id}`);
   } catch (err) {
     console.error('Erro ao submeter inscrição:', err);
@@ -268,7 +267,6 @@ const submitWithUpload = [uploadInline.single('avatar'), async (req, res) => {
       }
     }
     req.session.flash = { type: 'info', message: 'Dados enviados para o banco de dados. Faça o pagamento para confirmar sua inscrição.' };
-    req.session.whInviteOnPayment = true;
     return res.redirect(`/inscricao/pagamento/${reg.id}`);
   } catch (err) {
     console.error('Erro ao submeter inscrição (com upload):', err);
@@ -347,10 +345,8 @@ async function paymentPage(req, res) {
       const isPlain = viewReg && Object.getPrototypeOf(viewReg) === Object.prototype;
       console.log('[HB Debug] pagamento viewReg isPlain=', isPlain, 'keys=', Object.keys(viewReg || {}));
     } catch (_) {}
-  const displayAmount = viewReg?.amount != null ? Number(viewReg.amount).toFixed(2).replace('.', ',') : '';
-  const waInviteOpen = !!req.session.whInviteOnPayment;
-  req.session.whInviteOnPayment = false;
-  res.render('inscricao_pagamento', { reg: viewReg, displayAmount, activeNav: 'inscricao', waInviteOpen });
+    const displayAmount = viewReg?.amount != null ? Number(viewReg.amount).toFixed(2).replace('.', ',') : '';
+    res.render('inscricao_pagamento', { reg: viewReg, displayAmount, activeNav: 'inscricao' });
   } catch (err) {
     console.error('Erro ao exibir pagamento:', err);
     res.status(500).send('Erro interno');
