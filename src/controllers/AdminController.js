@@ -275,6 +275,7 @@ module.exports = {
         return v;
       };
       const name = raw('name', reg.name);
+      const realName = raw('realName', reg.realName);
       const cpf = raw('cpf', reg.cpf);
       const city = raw('city', reg.city);
       const group = raw('group', reg.group);
@@ -286,6 +287,7 @@ module.exports = {
       const birthDateRaw = body.birthDate;
 
       reg.name = name;
+      reg.realName = realName;
       reg.cpf = cpf;
       reg.city = city;
       reg.group = group;
@@ -304,10 +306,10 @@ module.exports = {
         reg.birthDate = null;
       }
 
-      console.log('[Admin] Edit inscrição id=', id, 'body=', JSON.stringify({ name, cpf, city, group, phone, type, amount, birthDateRaw, savedBirthDate: reg.birthDate }));
+      console.log('[Admin] Edit inscrição id=', id, 'body=', JSON.stringify({ name, realName, cpf, city, group, phone, type, amount, birthDateRaw, savedBirthDate: reg.birthDate }));
       await reg.save();
       await reg.reload();
-      console.log('[Admin] Edit inscrição id=', id, 'SALVO. Dados atuais:', JSON.stringify({ name: reg.name, cpf: reg.cpf, city: reg.city, group: reg.group, phone: reg.phone, type: reg.type, amount: reg.amount, birthDate: reg.birthDate }));
+      console.log('[Admin] Edit inscrição id=', id, 'SALVO. Dados atuais:', JSON.stringify({ name: reg.name, realName: reg.realName, cpf: reg.cpf, city: reg.city, group: reg.group, phone: reg.phone, type: reg.type, amount: reg.amount, birthDate: reg.birthDate }));
       req.session.flash = { type: 'success', message: 'Inscrição atualizada.' };
       return res.redirect('/admin/inscricoes');
     } catch (e) {

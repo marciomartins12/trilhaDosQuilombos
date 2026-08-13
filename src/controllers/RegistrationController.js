@@ -190,7 +190,7 @@ async function formPage(req, res) {
 
 async function submit(req, res) {
   try {
-    const { type, name, cpf, birthDate, group, city, phone, terms, healthConsent } = req.body;
+    const { type, name, realName, cpf, birthDate, group, city, phone, terms, healthConsent } = req.body;
     const termsAccepted = !!terms;
     const healthAccepted = !!healthConsent;
     if (!type || !name || !cpf || !termsAccepted || !healthAccepted) {
@@ -230,9 +230,11 @@ async function submit(req, res) {
     }
 
     const amount = calcAmount(type);
+    const cleanRealName = realName && typeof realName === 'string' ? realName.trim() : null;
     const reg = await Registration.create({
       type,
       name,
+      realName: cleanRealName || null,
       cpf: cpfDigits,
       birthDate: parsedBirth ? parsedBirth.dateISO : null,
       group,
@@ -253,7 +255,7 @@ async function submit(req, res) {
 
 const submitWithUpload = [uploadInline.single('avatar'), async (req, res) => {
   try {
-    const { type, name, cpf, birthDate, group, city, phone, terms, healthConsent } = req.body;
+    const { type, name, realName, cpf, birthDate, group, city, phone, terms, healthConsent } = req.body;
     if (!req.file) {
       req.session.flash = { type: 'error', message: 'Envie uma foto para concluir a inscrição.' };
       return res.redirect('/inscricao');
@@ -297,9 +299,11 @@ const submitWithUpload = [uploadInline.single('avatar'), async (req, res) => {
     }
 
     const amount = calcAmount(type);
+    const cleanRealName = realName && typeof realName === 'string' ? realName.trim() : null;
     const reg = await Registration.create({
       type,
       name,
+      realName: cleanRealName || null,
       cpf: cpfDigits,
       birthDate: parsedBirth ? parsedBirth.dateISO : null,
       group,

@@ -16,8 +16,14 @@
       <form method="POST" action="/admin/inscricoes/{{reg.id}}/editar" class="form" novalidate>
         <div class="form__row" style="display:flex; gap:12px;">
           <div style="flex:2">
-            <label>Nome</label>
-            <input type="text" name="name" value="{{reg.name}}" class="input" placeholder="Nome completo" />
+            <label>Nome do Ciclista (completo)</label>
+            <input type="text" name="realName" value="{{reg.realName}}" class="input" placeholder="Nome completo do ciclista" />
+          </div>
+        </div>
+        <div class="form__row" style="display:flex; gap:12px;">
+          <div style="flex:2">
+            <label>Nome para o avatar / cartão</label>
+            <input type="text" name="name" value="{{reg.name}}" class="input" placeholder="Nome/apelido (aparece no cartão)" />
           </div>
           <div style="flex:1">
             <label>CPF</label>

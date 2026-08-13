@@ -4,7 +4,8 @@ const { sequelize } = require('./index');
 const Registration = sequelize.define('Registration', {
     id: { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
     type: { type: DataTypes.ENUM('ATLETA', 'ACOMPANHANTE'), allowNull: false },
-    name: { type: DataTypes.STRING(120), allowNull: false },
+    name: { type: DataTypes.STRING(120), allowNull: false, comment: 'Nome curto / apelido que vai aparecer no avatar/card' },
+    realName: { type: DataTypes.STRING(190), allowNull: true, comment: 'Nome completo real do ciclista (apenas registros internos)' },
     cpf: { type: DataTypes.STRING(14), allowNull: false, unique: true },
     birthDate: { type: DataTypes.DATEONLY, allowNull: true, comment: 'Data de nascimento (YYYY-MM-DD)' },
     group: { type: DataTypes.STRING(120), allowNull: true },

@@ -117,6 +117,21 @@ async function initDb() {
       console.warn('Não foi possível verificar/adicionar coluna birthDate:', e.message);
     }
 
+    // Garantir coluna realName (nome completo do ciclista — só para registro interno)
+    try {
+      const [rowsRN] = await sequelize.query(
+        "SELECT COUNT(*) AS cnt FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'registrations' AND COLUMN_NAME = 'realName'",
+        { replacements: [dbName] }
+      );
+      const cntRN = Array.isArray(rowsRN) ? (rowsRN[0]?.cnt ?? rowsRN[0]?.CNT ?? rowsRN[0]?.['COUNT(*)']) : 0;
+      if (!cntRN) {
+        await sequelize.query("ALTER TABLE `registrations` ADD COLUMN `realName` VARCHAR(190) NULL AFTER `name`");
+        console.log('Coluna realName adicionada em registrations');
+      }
+    } catch (e) {
+      console.warn('Não foi possível verificar/adicionar coluna realName:', e.message);
+    }
+
     // Garantir UNIQUE em paidOrder e resolver duplicatas antigas (se houver)
     try {
       const [idxRows] = await sequelize.query(
