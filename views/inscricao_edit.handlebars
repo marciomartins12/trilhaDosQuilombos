@@ -5,6 +5,7 @@
   </div>
   <div class="section__content" style="max-width:780px; margin:0 auto;">
     <div class="card">
+      {{> flash}}
       <div class="card__meta" style="display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-bottom:16px;">
         <span class="status-badge" data-status="{{#if (eq reg.paymentStatus 'paid')}}paid{{else}}pending{{/if}}">{{#if (eq reg.paymentStatus 'paid')}}Pago{{else}}Pendente{{/if}}</span>
         <span class="type-badge" data-type="{{reg.type}}">{{#if (eq reg.type 'ATLETA')}}CICLISTA{{else}}ACOMPANHANTE{{/if}}</span>
@@ -12,7 +13,7 @@
           <span class="badge">Placa {{reg.paidOrder}}</span>
         {{/if}}
       </div>
-      <form method="POST" action="/admin/inscricoes/{{reg.id}}/editar" class="form">
+      <form method="POST" action="/admin/inscricoes/{{reg.id}}/editar" class="form" novalidate>
         <div class="form__row" style="display:flex; gap:12px;">
           <div style="flex:2">
             <label>Nome</label>

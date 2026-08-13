@@ -2,7 +2,7 @@ const bcrypt = require('bcrypt');
 const { sequelize } = require('../models');
 const Registration = require('../models/Registration');
 const AdminUser = require('../models/AdminUser');
-const { composeCard, assignPaidOrderIfNeeded } = require('./RegistrationController');
+const { composeCard, assignPaidOrderIfNeeded, parseBirthDate } = require('./RegistrationController');
 
 function isAdmin(req) {
   return !!req.session?.admin && req.session.admin.role === 'ADMIN';
@@ -264,31 +264,55 @@ module.exports = {
       const { id } = req.params;
       const reg = await Registration.findByPk(id);
       if (!reg) return res.status(404).send('Inscrição não encontrada');
-      const { name, cpf, city, group, phone, type, amount, birthDate } = req.body;
-      const { parseBirthDate } = require('./RegistrationController');
-      reg.name = name || reg.name;
-      reg.cpf = cpf || reg.cpf;
-      reg.city = city || reg.city;
-      reg.group = group || reg.group;
-      reg.phone = phone || reg.phone;
-      reg.type = type || reg.type;
-      reg.amount = amount || reg.amount;
-      if (birthDate !== undefined && birthDate !== null && String(birthDate).trim() !== '') {
-        const parsedBirth = typeof parseBirthDate === 'function' ? parseBirthDate(birthDate) : null;
+      const body = req.body || {};
+      const raw = (k, fallback = null) => {
+        const v = body[k];
+        if (v === undefined || v === null) return fallback;
+        if (typeof v === 'string') {
+          const t = v.trim();
+          return t === '' ? fallback : t;
+        }
+        return v;
+      };
+      const name = raw('name', reg.name);
+      const cpf = raw('cpf', reg.cpf);
+      const city = raw('city', reg.city);
+      const group = raw('group', reg.group);
+      const phone = raw('phone', reg.phone);
+      const type = raw('type', reg.type);
+      const amount = body.amount === undefined || body.amount === null || (typeof body.amount === 'string' && body.amount.trim() === '')
+        ? reg.amount
+        : Number(body.amount);
+      const birthDateRaw = body.birthDate;
+
+      reg.name = name;
+      reg.cpf = cpf;
+      reg.city = city;
+      reg.group = group;
+      reg.phone = phone;
+      reg.type = type;
+      reg.amount = amount;
+
+      if (birthDateRaw !== undefined && birthDateRaw !== null && String(birthDateRaw).trim() !== '') {
+        const parsedBirth = parseBirthDate ? parseBirthDate(birthDateRaw) : null;
         if (!parsedBirth) {
           req.session.flash = { type: 'error', message: 'Data de nascimento inválida. Use DD/MM/AAAA.' };
           return res.redirect(`/admin/inscricoes/${id}/editar`);
         }
         reg.birthDate = parsedBirth.dateISO;
-      } else if (birthDate === '' || birthDate === null) {
+      } else if (birthDateRaw === '' || birthDateRaw === null) {
         reg.birthDate = null;
       }
+
+      console.log('[Admin] Edit inscrição id=', id, 'body=', JSON.stringify({ name, cpf, city, group, phone, type, amount, birthDateRaw, savedBirthDate: reg.birthDate }));
       await reg.save();
+      await reg.reload();
+      console.log('[Admin] Edit inscrição id=', id, 'SALVO. Dados atuais:', JSON.stringify({ name: reg.name, cpf: reg.cpf, city: reg.city, group: reg.group, phone: reg.phone, type: reg.type, amount: reg.amount, birthDate: reg.birthDate }));
       req.session.flash = { type: 'success', message: 'Inscrição atualizada.' };
       return res.redirect('/admin/inscricoes');
     } catch (e) {
       console.error('Erro ao atualizar inscrição:', e);
-      req.session.flash = { type: 'error', message: 'Falha ao atualizar inscrição.' };
+      req.session.flash = { type: 'error', message: 'Falha ao atualizar inscrição. ' + (e.message || String(e)) };
       return res.redirect('/admin/inscricoes');
     }
   },
