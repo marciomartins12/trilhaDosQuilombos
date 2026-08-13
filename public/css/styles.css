@@ -1953,10 +1953,22 @@ body.no-scroll {
 @media (min-width: 1024px) {
   .hero {
     /* --texture-hero = 3 camadas: [0] gradiente, [1] peixe.webp, [2] peixe.png.
-       Declare sempre 3 valores para size/position/repeat, senão DUPLICA. */
-    background-size: cover, cover, cover;
-    background-position: center, center, center;
+       Declare sempre 3 valores para size/position/repeat, senão DUPLICA.
+       Gradiente fica cover (preenche tudo). Imagens usam contain para NÃO
+       dar zoom excessivo em telas largas — gradiente cobre o espaço vazio. */
+    background-size: cover, contain, contain;
+    background-position: center, center bottom, center bottom;
     background-repeat: no-repeat, no-repeat, no-repeat;
+  }
+}
+
+/* Telas extra grandes (>= 1600px): limite explícito de altura na imagem
+   para o peixe não ficar "gigante" em monitores ultrawide 4K */
+@media (min-width: 1600px) {
+  .hero {
+    /* [0]gradiente=cover, [1]webp, [2]png → largura auto, altura máx 85vh */
+    background-size: cover, auto 85vh, auto 85vh;
+    background-position: center, center 85%, center 85%;
   }
 }
 
