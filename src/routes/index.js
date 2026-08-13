@@ -38,6 +38,12 @@ router.post('/admin/inscricoes/:id/editar', AdminController.registrationsEdit);
 router.post('/admin/placas/corrigir-gap', AdminController.registrationsFixGap);
 router.get('/admin/placas/corrigir-gap', AdminController.registrationsFixGap);
 
+// Admin: controle de recebimento dos Kits
+router.get('/admin/kits', AdminController.kitListPage);
+router.post('/admin/kits/:id/recebido-proprio', AdminController.kitMarkReceivedSelf);
+router.post('/admin/kits/:id/recebido-terceiro', AdminController.kitMarkReceivedThird);
+router.post('/admin/kits/:id/cancelar-recebimento', AdminController.kitCancelReceived);
+
 // Design role routes
 router.get('/design', AdminController.designPage);
 router.get('/design/dashboard', AdminController.designDashboard);

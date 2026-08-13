@@ -132,6 +132,48 @@ async function initDb() {
       console.warn('Não foi possível verificar/adicionar coluna realName:', e.message);
     }
 
+    // Garantir colunas de controle de recebimento do kit (kitReceivedAt / kitReceivedBy / kitReceivedSelf / kitDeliveredBy)
+    try {
+      const [rowsKRA] = await sequelize.query(
+        "SELECT COUNT(*) AS cnt FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'registrations' AND COLUMN_NAME = 'kitReceivedAt'",
+        { replacements: [dbName] }
+      );
+      const cntKRA = Array.isArray(rowsKRA) ? (rowsKRA[0]?.cnt ?? rowsKRA[0]?.CNT ?? rowsKRA[0]?.['COUNT(*)']) : 0;
+      if (!cntKRA) {
+        await sequelize.query("ALTER TABLE `registrations` ADD COLUMN `kitReceivedAt` DATETIME NULL AFTER `paymentConfirmedAt`");
+        console.log('Coluna kitReceivedAt adicionada em registrations');
+      }
+      const [rowsKRB] = await sequelize.query(
+        "SELECT COUNT(*) AS cnt FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'registrations' AND COLUMN_NAME = 'kitReceivedBy'",
+        { replacements: [dbName] }
+      );
+      const cntKRB = Array.isArray(rowsKRB) ? (rowsKRB[0]?.cnt ?? rowsKRB[0]?.CNT ?? rowsKRB[0]?.['COUNT(*)']) : 0;
+      if (!cntKRB) {
+        await sequelize.query("ALTER TABLE `registrations` ADD COLUMN `kitReceivedBy` VARCHAR(190) NULL AFTER `kitReceivedAt`");
+        console.log('Coluna kitReceivedBy adicionada em registrations');
+      }
+      const [rowsKRS] = await sequelize.query(
+        "SELECT COUNT(*) AS cnt FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'registrations' AND COLUMN_NAME = 'kitReceivedSelf'",
+        { replacements: [dbName] }
+      );
+      const cntKRS = Array.isArray(rowsKRS) ? (rowsKRS[0]?.cnt ?? rowsKRS[0]?.CNT ?? rowsKRS[0]?.['COUNT(*)']) : 0;
+      if (!cntKRS) {
+        await sequelize.query("ALTER TABLE `registrations` ADD COLUMN `kitReceivedSelf` TINYINT(1) NULL AFTER `kitReceivedBy`");
+        console.log('Coluna kitReceivedSelf adicionada em registrations');
+      }
+      const [rowsKDB] = await sequelize.query(
+        "SELECT COUNT(*) AS cnt FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'registrations' AND COLUMN_NAME = 'kitDeliveredBy'",
+        { replacements: [dbName] }
+      );
+      const cntKDB = Array.isArray(rowsKDB) ? (rowsKDB[0]?.cnt ?? rowsKDB[0]?.CNT ?? rowsKDB[0]?.['COUNT(*)']) : 0;
+      if (!cntKDB) {
+        await sequelize.query("ALTER TABLE `registrations` ADD COLUMN `kitDeliveredBy` VARCHAR(190) NULL AFTER `kitReceivedSelf`");
+        console.log('Coluna kitDeliveredBy adicionada em registrations');
+      }
+    } catch (e) {
+      console.warn('Não foi possível verificar/adicionar colunas de kit:', e.message);
+    }
+
     // Garantir UNIQUE em paidOrder e resolver duplicatas antigas (se houver)
     try {
       const [idxRows] = await sequelize.query(

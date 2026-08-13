@@ -597,6 +597,160 @@ module.exports = {
       return res.redirect('/admin/inscricoes');
     }
   },
+  kitListPage: async (req, res) => {
+    try {
+      if (!isAdmin(req)) return res.redirect('/admin');
+      const { Op } = require('sequelize');
+      const { name, cpf, plate, kit } = req.query || {};
+      const where = { paymentStatus: 'paid', type: 'ATLETA' };
+      if (name && String(name).trim()) {
+        const needle = `%${String(name).trim()}%`;
+        where[Op.and] = [
+          ...(where[Op.and] || []),
+          { [Op.or]: [{ name: { [Op.like]: needle } }, { realName: { [Op.like]: needle } }] }
+        ];
+      }
+      if (cpf && String(cpf).trim()) {
+        const needle = `%${String(cpf).trim()}%`;
+        where[Op.and] = [...(where[Op.and] || []), { cpf: { [Op.like]: needle } }];
+      }
+      if (plate && String(plate).trim()) {
+        const digits = String(plate).replace(/\D+/g, '');
+        if (digits) {
+          const n = Number(digits);
+          if (Number.isFinite(n)) {
+            where[Op.and] = [...(where[Op.and] || []), { paidOrder: n }];
+          }
+        }
+      }
+      const kitFilter = kit && ['received', 'pending'].includes(String(kit).toLowerCase()) ? String(kit).toLowerCase() : 'all';
+      if (kitFilter === 'received') {
+        where[Op.and] = [...(where[Op.and] || []), { kitReceivedAt: { [Op.ne]: null } }];
+      } else if (kitFilter === 'pending') {
+        where[Op.and] = [...(where[Op.and] || []), { kitReceivedAt: { [Op.is]: null } }];
+      }
+      const regs = await Registration.findAll({
+        where,
+        order: [
+          [sequelize.literal('ISNULL(kitReceivedAt)'), 'DESC'],
+          ['kitReceivedAt', 'ASC'],
+          ['paidOrder', 'ASC']
+        ]
+      });
+      const normalized = regs.map((r) => {
+        const p = r?.get ? r.get({ plain: true }) : r;
+        const rawName = String(p.name || '').trim();
+        const rawReal = String(p.realName || '').trim();
+        const displayName = rawReal && rawReal !== rawName ? rawReal : (rawName || '');
+        const displayNameSmall = rawReal && rawReal !== rawName ? rawName : '';
+        const po = Number(p.paidOrder);
+        const plateStr = Number.isFinite(po) ? String(Math.min(po, 999)).padStart(3, '0') : '';
+        const kitReceived = !!p.kitReceivedAt;
+        const kitReceivedAtStr = p.kitReceivedAt ? new Date(p.kitReceivedAt).toLocaleString?.('pt-BR') || String(p.kitReceivedAt) : '';
+        const kitReceivedBy = String(p.kitReceivedBy || '').trim();
+        const kitReceivedSelf = p.kitReceivedSelf === true || p.kitReceivedSelf === 1 || p.kitReceivedSelf === '1';
+        const kitDeliveredBy = String(p.kitDeliveredBy || '').trim();
+        return {
+          id: p.id,
+          displayName, displayNameSmall, name: p.name, realName: p.realName,
+          cpf: p.cpf, city: p.city, group: p.group, phone: p.phone,
+          paidOrder: Number.isFinite(po) ? po : null, paidOrderStr: plateStr,
+          kitReceived, kitReceivedAtStr, kitReceivedBy, kitReceivedSelf, kitDeliveredBy
+        };
+      });
+      const total = regs.length;
+      const receivedCount = normalized.filter((x) => x.kitReceived).length;
+      const pendingCount = total - receivedCount;
+      const filters = {
+        name, cpf, plate,
+        kit: kitFilter,
+        kitIsAll: kitFilter === 'all',
+        kitIsPending: kitFilter === 'pending',
+        kitIsReceived: kitFilter === 'received'
+      };
+      const counters = { total, receivedCount, pendingCount, percent: total ? Math.round((receivedCount / total) * 1000) / 10 : 0 };
+      res.render('admin_kits', { layout: 'main', regs: normalized, filters, counters });
+    } catch (e) {
+      console.error('Erro na página de kits:', e);
+      req.session.flash = { type: 'error', message: 'Falha ao carregar recebimento de kits.' };
+      return res.redirect('/admin/inscricoes');
+    }
+  },
+  kitMarkReceivedSelf: async (req, res) => {
+    try {
+      if (!isAdmin(req)) return res.redirect('/admin');
+      const { id } = req.params;
+      const reg = await Registration.findByPk(id);
+      if (!reg) return res.status(404).send('Inscrição não encontrada');
+      if (reg.type !== 'ATLETA' || reg.paymentStatus !== 'paid') {
+        req.session.flash = { type: 'error', message: 'Kit só pode ser entregue para atletas pagos.' };
+        return res.redirect('/admin/kits');
+      }
+      const deliveredBy = req.session.admin.name || req.session.admin.email;
+      reg.kitReceivedAt = new Date();
+      reg.kitReceivedSelf = true;
+      reg.kitReceivedBy = String(reg.realName || reg.name || '').trim();
+      reg.kitDeliveredBy = deliveredBy;
+      await reg.save();
+      req.session.flash = { type: 'success', message: `Kit ${reg.paidOrder ? ('placa ' + String(Math.min(Number(reg.paidOrder),999)).padStart(3,'0') + ' — ' ): ''}marcado como RETIRADO (pelo próprio atleta).` };
+      const qs = req.headers.referer && req.headers.referer.includes('?') ? req.headers.referer.split('?').pop() : '';
+      return res.redirect('/admin/kits' + (qs ? `?${qs}` : ''));
+    } catch (e) {
+      console.error('Erro ao marcar kit recebido (self):', e);
+      req.session.flash = { type: 'error', message: 'Falha ao marcar recebimento do kit.' };
+      return res.redirect('/admin/kits');
+    }
+  },
+  kitMarkReceivedThird: async (req, res) => {
+    try {
+      if (!isAdmin(req)) return res.redirect('/admin');
+      const { id } = req.params;
+      const reg = await Registration.findByPk(id);
+      if (!reg) return res.status(404).send('Inscrição não encontrada');
+      if (reg.type !== 'ATLETA' || reg.paymentStatus !== 'paid') {
+        req.session.flash = { type: 'error', message: 'Kit só pode ser entregue para atletas pagos.' };
+        return res.redirect('/admin/kits');
+      }
+      const thirdName = String(req.body?.receivedBy || req.body?.third || '').trim();
+      if (!thirdName || thirdName.length < 3) {
+        req.session.flash = { type: 'error', message: 'Nome da pessoa que retirou é obrigatório (mínimo 3 letras).' };
+        return res.redirect(`/admin/kits`);
+      }
+      const deliveredBy = req.session.admin.name || req.session.admin.email;
+      reg.kitReceivedAt = new Date();
+      reg.kitReceivedSelf = false;
+      reg.kitReceivedBy = thirdName;
+      reg.kitDeliveredBy = deliveredBy;
+      await reg.save();
+      req.session.flash = { type: 'success', message: `Kit entregue a terceiro: ${thirdName} (por ${deliveredBy}).` };
+      const qs = req.headers.referer && req.headers.referer.includes('?') ? req.headers.referer.split('?').pop() : '';
+      return res.redirect('/admin/kits' + (qs ? `?${qs}` : ''));
+    } catch (e) {
+      console.error('Erro ao marcar kit recebido (terceiro):', e);
+      req.session.flash = { type: 'error', message: 'Falha ao marcar recebimento do kit por terceiro.' };
+      return res.redirect('/admin/kits');
+    }
+  },
+  kitCancelReceived: async (req, res) => {
+    try {
+      if (!isAdmin(req)) return res.redirect('/admin');
+      const { id } = req.params;
+      const reg = await Registration.findByPk(id);
+      if (!reg) return res.status(404).send('Inscrição não encontrada');
+      reg.kitReceivedAt = null;
+      reg.kitReceivedSelf = null;
+      reg.kitReceivedBy = null;
+      reg.kitDeliveredBy = null;
+      await reg.save();
+      req.session.flash = { type: 'info', message: 'Recebimento do kit cancelado (voltar para "não recebido").' };
+      const qs = req.headers.referer && req.headers.referer.includes('?') ? req.headers.referer.split('?').pop() : '';
+      return res.redirect('/admin/kits' + (qs ? `?${qs}` : ''));
+    } catch (e) {
+      console.error('Erro ao cancelar recebimento do kit:', e);
+      req.session.flash = { type: 'error', message: 'Falha ao cancelar recebimento do kit.' };
+      return res.redirect('/admin/kits');
+    }
+  },
   designPage: (req, res) => {
     if (!isDesign(req)) return res.redirect('/admin');
     res.render('design_download', { layout: 'main', pageTitle: 'Download de Cards' });

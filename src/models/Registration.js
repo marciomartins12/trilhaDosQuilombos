@@ -25,6 +25,11 @@ const Registration = sequelize.define('Registration', {
   // Confirmação manual de pagamento (vinculada ao admin)
   paymentConfirmedBy: { type: DataTypes.STRING(190), allowNull: true },
   paymentConfirmedAt: { type: DataTypes.DATE, allowNull: true },
+  // Controle de recebimento do Kit Ciclista no evento
+  kitReceivedAt: { type: DataTypes.DATE, allowNull: true, comment: 'Data/hora de entrega do kit (null = não recebido)' },
+  kitReceivedBy: { type: DataTypes.STRING(190), allowNull: true, comment: 'Nome da pessoa que retirou (o próprio atleta OU terceiro autorizado)' },
+  kitReceivedSelf: { type: DataTypes.BOOLEAN, allowNull: true, comment: 'true = próprio atleta retirou; false = terceiro retirou' },
+  kitDeliveredBy: { type: DataTypes.STRING(190), allowNull: true, comment: 'Voluntário/admin que entregou o kit (audit)' },
   }, {
     tableName: 'registrations',
     timestamps: true,
