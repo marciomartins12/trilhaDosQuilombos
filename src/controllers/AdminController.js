@@ -67,54 +67,71 @@ module.exports = {
     res.render('admin_dashboard', { layout: 'main', admin: req.session.admin });
   },
   registrationsList: async (req, res) => {
-    if (!isAdmin(req)) return res.redirect('/admin');
-    const { name, cpf, city, group, status } = req.query || {};
-    const where = {};
-    if (name && String(name).trim()) where.name = { [require('sequelize').Op.like]: `%${String(name).trim()}%` };
-    if (cpf && String(cpf).trim()) where.cpf = { [require('sequelize').Op.like]: `%${String(cpf).trim()}%` };
-    if (city && String(city).trim()) where.city = { [require('sequelize').Op.like]: `%${String(city).trim()}%` };
-    if (group && String(group).trim()) where.group = { [require('sequelize').Op.like]: `%${String(group).trim()}%` };
-    if (status && (status === 'paid' || status === 'pending')) where.paymentStatus = status;
-    // Ordenar por número da placa (paidOrder) com nulos por último
-    const regs = await Registration.findAll({
-      where,
-      order: [
-        [sequelize.literal('ISNULL(paidOrder)'), 'ASC'],
-        ['paidOrder', 'ASC'],
-        ['createdAt', 'ASC']
-      ]
-    });
-    const normalized = regs.map((r) => {
-      const p = r?.get ? r.get({ plain: true }) : r;
-      const createdAtStr = p.createdAt?.toLocaleString?.('pt-BR') || String(p.createdAt || '');
-      const isPaid = p.paymentStatus === 'paid';
-      const paidOrderRaw = p.type === 'ATLETA' ? (p.paidOrder || null) : null;
-      const paidOrderStr = (() => {
-        const po = p.type === 'ATLETA' ? Number(p.paidOrder) : NaN;
-        if (!Number.isFinite(po)) return '';
-        const capped = Math.min(po, 999);
-        return String(capped).padStart(3, '0');
-      })();
-      return {
-        id: p.id,
-        name: p.name,
-        cpf: p.cpf,
-        type: p.type,
-        city: p.city,
-        group: p.group,
-        phone: p.phone,
-        amount: p.amount,
-        paymentStatus: p.paymentStatus,
-        paymentConfirmedBy: p.paymentConfirmedBy || '',
-        paymentConfirmedAt: p.paymentConfirmedAt ? p.paymentConfirmedAt.toLocaleString?.('pt-BR') : '',
-        createdAt: createdAtStr,
-        isPaid,
-        paidOrder: paidOrderRaw,
-        paidOrderStr,
-      };
-    });
-    const filters = { name, cpf, city, group, status, statusIsPending: status === 'pending', statusIsPaid: status === 'paid' };
-    res.render('admin_registrations', { layout: 'main', regs: normalized, filters });
+    try {
+      if (!isAdmin(req)) return res.redirect('/admin');
+      const { Op } = require('sequelize');
+      const { name, cpf, city, group, status } = req.query || {};
+      const where = {};
+      if (name && String(name).trim()) {
+        const needle = `%${String(name).trim()}%`;
+        where[Op.or] = [{ name: { [Op.like]: needle } }, { realName: { [Op.like]: needle } }];
+      }
+      if (cpf && String(cpf).trim()) where.cpf = { [Op.like]: `%${String(cpf).trim()}%` };
+      if (city && String(city).trim()) where.city = { [Op.like]: `%${String(city).trim()}%` };
+      if (group && String(group).trim()) where.group = { [Op.like]: `%${String(group).trim()}%` };
+      if (status && (status === 'paid' || status === 'pending')) where.paymentStatus = status;
+      // Ordenar por número da placa (paidOrder) com nulos por último
+      const regs = await Registration.findAll({
+        where,
+        order: [
+          [sequelize.literal('ISNULL(paidOrder)'), 'ASC'],
+          ['paidOrder', 'ASC'],
+          ['createdAt', 'ASC']
+        ]
+      });
+      const normalized = regs.map((r) => {
+        const p = r?.get ? r.get({ plain: true }) : r;
+        const createdAtStr = p.createdAt?.toLocaleString?.('pt-BR') || String(p.createdAt || '');
+        const isPaid = p.paymentStatus === 'paid';
+        const paidOrderRaw = p.type === 'ATLETA' ? (p.paidOrder || null) : null;
+        const paidOrderStr = (() => {
+          const po = p.type === 'ATLETA' ? Number(p.paidOrder) : NaN;
+          if (!Number.isFinite(po)) return '';
+          const capped = Math.min(po, 999);
+          return String(capped).padStart(3, '0');
+        })();
+        const rawName = String(p.name || '').trim();
+        const rawReal = String(p.realName || '').trim();
+        const displayName = rawReal && rawReal !== rawName ? rawReal : (rawName || '');
+        const displayNameSmall = rawReal && rawReal !== rawName ? rawName : '';
+        return {
+          id: p.id,
+          name: p.name,
+          realName: p.realName,
+          displayName,
+          displayNameSmall,
+          cpf: p.cpf,
+          type: p.type,
+          city: p.city,
+          group: p.group,
+          phone: p.phone,
+          amount: p.amount,
+          paymentStatus: p.paymentStatus,
+          paymentConfirmedBy: p.paymentConfirmedBy || '',
+          paymentConfirmedAt: p.paymentConfirmedAt ? p.paymentConfirmedAt.toLocaleString?.('pt-BR') : '',
+          createdAt: createdAtStr,
+          isPaid,
+          paidOrder: paidOrderRaw,
+          paidOrderStr,
+        };
+      });
+      const filters = { name, cpf, city, group, status, statusIsPending: status === 'pending', statusIsPaid: status === 'paid' };
+      res.render('admin_registrations', { layout: 'main', regs: normalized, filters });
+    } catch (e) {
+      console.error('Erro ao listar inscrições:', e);
+      req.session.flash = { type: 'error', message: 'Falha ao carregar inscrições.' };
+      return res.redirect('/admin');
+    }
   },
   registrationsConfirm: async (req, res) => {
     try {
@@ -333,14 +350,22 @@ module.exports = {
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
-        
+
+      const nameCols = (r) => {
+        const fullName = String(r.realName || '').trim() || String(r.name || '').trim();
+        const cardName = String(r.name || '').trim();
+        return { fullName, cardName };
+      };
+
       const rows = regs.map((r) => {
         const po = Number(r.paidOrder);
         const placa = Number.isFinite(po) ? String(Math.min(po, 999)).padStart(3, '0') : '';
+        const { fullName, cardName } = nameCols(r);
         return `
         <tr>
           <td>${placa}</td>
-          <td>${esc(r.name)}</td>
+          <td>${esc(fullName)}</td>
+          <td>${esc(cardName)}</td>
           <td>${esc(r.cpf)}</td>
           <td>${esc(r.city)}</td>
           <td>${esc(r.group)}</td>
@@ -352,19 +377,22 @@ module.exports = {
       if (guests.length > 0) {
         guestRows += `
           <tr>
-            <td colspan="6" style="background-color:#f0f0f0;font-weight:bold;text-align:center;">ACOMPANHANTES PAGOS</td>
+            <td colspan="7" style="background-color:#f0f0f0;font-weight:bold;text-align:center;">ACOMPANHANTES PAGOS</td>
           </tr>
         `;
-        guestRows += guests.map((r) => `
+        guestRows += guests.map((r) => {
+          const { fullName, cardName } = nameCols(r);
+          return `
           <tr>
             <td>-</td>
-            <td>${esc(r.name)}</td>
+            <td>${esc(fullName)}</td>
+            <td>${esc(cardName)}</td>
             <td>${esc(r.cpf)}</td>
             <td>${esc(r.city)}</td>
             <td>${esc(r.group)}</td>
             <td>${esc(r.phone)}</td>
           </tr>
-        `).join('');
+        `; }).join('');
       }
 
       const now = new Date();
@@ -381,7 +409,8 @@ module.exports = {
             <thead>
               <tr>
                 <th>Placa</th>
-                <th>Nome</th>
+                <th>Nome Completo</th>
+                <th>Nome no Cartão</th>
                 <th>CPF</th>
                 <th>Cidade</th>
                 <th>Grupo</th>
@@ -433,24 +462,45 @@ module.exports = {
         ]
       });
 
-      const headers = ['Placa', 'Nome', 'CPF', 'Cidade', 'Grupo', 'Telefone', 'Medalha'];
+      const nameCols = (r) => {
+        const fullName = String(r.realName || '').trim() || String(r.name || '').trim();
+        const cardName = String(r.name || '').trim();
+        return { fullName, cardName };
+      };
+      const placaText = (poRaw) => {
+        const po = Number(poRaw);
+        if (!Number.isFinite(po)) return '';
+        const capped = Math.min(po, 999);
+        return String(capped).padStart(3, '0');
+      };
+      const medalText = (poRaw) => {
+        const po = Number(poRaw);
+        if (!medalCutoff || !Number.isFinite(medalCutoff)) return '—';
+        return Number.isFinite(po) && po <= medalCutoff ? 'Sim' : 'Não';
+      };
+
+      const headers = ['Placa', 'Nome Completo', 'Nome no Cartão', 'CPF', 'Cidade', 'Grupo', 'Telefone', 'Medalha'];
       const headerRow = new TableRow({
-        children: headers.map((h, idx) => new TableCell({
+        children: headers.map((h) => new TableCell({
           children: [new Paragraph({ text: h, bold: true })]
         }))
       });
 
-      const dataRows = regs.map((r) => new TableRow({
-        children: [
-          new TableCell({ children: [new Paragraph({ text: (() => { const po = Number(r.paidOrder); if (!Number.isFinite(po)) return ''; const capped = Math.min(po, 999); return String(capped).padStart(3, '0'); })(), alignment: AlignmentType.CENTER })] }),
-          new TableCell({ children: [new Paragraph(String(r.name || ''))] }),
-          new TableCell({ children: [new Paragraph(String(r.cpf || ''))] }),
-          new TableCell({ children: [new Paragraph(String(r.city || ''))] }),
-          new TableCell({ children: [new Paragraph(String(r.group || ''))] }),
-          new TableCell({ children: [new Paragraph(String(r.phone || ''))] }),
-          new TableCell({ children: [new Paragraph({ text: (() => { const po = Number(r.paidOrder); if (!medalCutoff || !Number.isFinite(medalCutoff)) return '—'; return Number.isFinite(po) && po <= medalCutoff ? 'Sim' : 'Não'; })(), alignment: AlignmentType.CENTER })] })
-        ]
-      }));
+      const dataRows = regs.map((r) => {
+        const { fullName, cardName } = nameCols(r);
+        return new TableRow({
+          children: [
+            new TableCell({ children: [new Paragraph({ text: placaText(r.paidOrder), alignment: AlignmentType.CENTER })] }),
+            new TableCell({ children: [new Paragraph(fullName)] }),
+            new TableCell({ children: [new Paragraph(cardName)] }),
+            new TableCell({ children: [new Paragraph(String(r.cpf || ''))] }),
+            new TableCell({ children: [new Paragraph(String(r.city || ''))] }),
+            new TableCell({ children: [new Paragraph(String(r.group || ''))] }),
+            new TableCell({ children: [new Paragraph(String(r.phone || ''))] }),
+            new TableCell({ children: [new Paragraph({ text: medalText(r.paidOrder), alignment: AlignmentType.CENTER })] })
+          ]
+        });
+      });
 
       const allRows = [headerRow, ...dataRows];
 
@@ -460,24 +510,28 @@ module.exports = {
           children: [
             new TableCell({
               children: [new Paragraph({ text: 'ACOMPANHANTES PAGOS', bold: true, alignment: AlignmentType.CENTER })],
-              columnSpan: 7,
+              columnSpan: 8,
               shading: { fill: 'F0F0F0' }
             })
           ]
         }));
 
         // Linhas de acompanhantes
-        const guestRows = guests.map((r) => new TableRow({
-          children: [
-            new TableCell({ children: [new Paragraph({ text: '-', alignment: AlignmentType.CENTER })] }),
-            new TableCell({ children: [new Paragraph(String(r.name || ''))] }),
-            new TableCell({ children: [new Paragraph(String(r.cpf || ''))] }),
-            new TableCell({ children: [new Paragraph(String(r.city || ''))] }),
-            new TableCell({ children: [new Paragraph(String(r.group || ''))] }),
-            new TableCell({ children: [new Paragraph(String(r.phone || ''))] }),
-            new TableCell({ children: [new Paragraph({ text: 'Não', alignment: AlignmentType.CENTER })] })
-          ]
-        }));
+        const guestRows = guests.map((r) => {
+          const { fullName, cardName } = nameCols(r);
+          return new TableRow({
+            children: [
+              new TableCell({ children: [new Paragraph({ text: '-', alignment: AlignmentType.CENTER })] }),
+              new TableCell({ children: [new Paragraph(fullName)] }),
+              new TableCell({ children: [new Paragraph(cardName)] }),
+              new TableCell({ children: [new Paragraph(String(r.cpf || ''))] }),
+              new TableCell({ children: [new Paragraph(String(r.city || ''))] }),
+              new TableCell({ children: [new Paragraph(String(r.group || ''))] }),
+              new TableCell({ children: [new Paragraph(String(r.phone || ''))] }),
+              new TableCell({ children: [new Paragraph({ text: 'Não', alignment: AlignmentType.CENTER })] })
+            ]
+          });
+        });
         allRows.push(...guestRows);
       }
 

@@ -108,7 +108,7 @@ app.use('/public', (req, res, next) => {
   next();
 });
 
-// Cache bust middleware: se NODE_ENV = dev → forçar NO-STORE em HTML também
+// Cache bust middleware: se NODE_ENV = dev → forçar NO-STORE em HTML 
 app.use((req, res, next) => {
   res.setHeader('Vary', 'Accept-Encoding, User-Agent');
   if (isDev) {

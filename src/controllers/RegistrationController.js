@@ -213,15 +213,39 @@ async function submit(req, res) {
       req.session.flash = { type: 'error', message: 'Data de nascimento inválida. Use DD/MM/AAAA.' };
       return res.redirect('/inscricao');
     }
+    const cleanRealName = realName && typeof realName === 'string' ? realName.trim() : null;
 
     const existing = await Registration.findOne({ where: { cpf: cpfDigits } });
     if (existing) {
+      // Atualiza a inscrição existente com os dados NOVOS mais recentes (evita perda de correção de nome/cidade etc)
+      // Apenas atualiza campos textuais/opcionais; NÃO sobrescreve amount, paymentStatus, paidOrder
+      let dirty = false;
+      const assignIfChanged = (field, newValue) => {
+        const prev = existing[field];
+        const normPrev = (prev === undefined || prev === null) ? null : (typeof prev === 'string' ? prev.trim() : prev);
+        const normNew = (newValue === undefined || newValue === null) ? null : (typeof newValue === 'string' ? newValue.trim() : newValue);
+        if (normPrev !== normNew && normNew !== null && normNew !== '') {
+          existing[field] = newValue;
+          dirty = true;
+        }
+      };
+      if (type) assignIfChanged('type', type);
+      if (name) assignIfChanged('name', name);
+      assignIfChanged('realName', cleanRealName);
+      assignIfChanged('group', group);
+      assignIfChanged('city', city);
+      assignIfChanged('phone', phone ? onlyDigits(phone) : null);
+      if (parsedBirth) assignIfChanged('birthDate', parsedBirth.dateISO);
+      if (dirty) await existing.save();
+
       if (existing.paymentStatus === 'pending') {
         if (existing.type === 'ATLETA' && await hasReachedAthleteLimit()) {
           return res.render('inscricao_encerrada', { layout: 'main', activeNav: 'inscricao', limitAtletas: true });
         }
+        req.session.flash = { type: 'info', message: (dirty ? 'Seus dados foram atualizados. Prossiga com o pagamento abaixo.' : 'Você já iniciou uma inscrição com este CPF. Prossiga com o pagamento abaixo.') };
         return res.redirect(`/inscricao/pagamento/${existing.id}`);
       }
+      req.session.flash = { type: 'info', message: dirty ? 'Dados atualizados. Sua inscrição já está paga; veja seu cartão abaixo.' : 'Você já possui uma inscrição paga com este CPF.' };
       return res.redirect(`/inscricao/card/${existing.id}`);
     }
 
@@ -230,7 +254,6 @@ async function submit(req, res) {
     }
 
     const amount = calcAmount(type);
-    const cleanRealName = realName && typeof realName === 'string' ? realName.trim() : null;
     const reg = await Registration.create({
       type,
       name,
@@ -282,15 +305,45 @@ const submitWithUpload = [uploadInline.single('avatar'), async (req, res) => {
       req.session.flash = { type: 'error', message: 'Data de nascimento inválida. Use DD/MM/AAAA.' };
       return res.redirect('/inscricao');
     }
+    const cleanRealName = realName && typeof realName === 'string' ? realName.trim() : null;
 
     const existing = await Registration.findOne({ where: { cpf: cpfDigits } });
     if (existing) {
+      // Mesmo fluxo: atualiza campos textuais/opcionais; NÃO apaga avatar existente se já existia um
+      let dirty = false;
+      const assignIfChanged = (field, newValue) => {
+        const prev = existing[field];
+        const normPrev = (prev === undefined || prev === null) ? null : (typeof prev === 'string' ? prev.trim() : prev);
+        const normNew = (newValue === undefined || newValue === null) ? null : (typeof newValue === 'string' ? newValue.trim() : newValue);
+        if (normPrev !== normNew && normNew !== null && normNew !== '') {
+          existing[field] = newValue;
+          dirty = true;
+        }
+      };
+      if (type) assignIfChanged('type', type);
+      if (name) assignIfChanged('name', name);
+      assignIfChanged('realName', cleanRealName);
+      assignIfChanged('group', group);
+      assignIfChanged('city', city);
+      assignIfChanged('phone', phone ? onlyDigits(phone) : null);
+      if (parsedBirth) assignIfChanged('birthDate', parsedBirth.dateISO);
+      if (!existing.avatarData || !existing.avatarPath || String(existing.avatarData || '').length < 100) {
+        try {
+          existing.avatarData = req.file.buffer;
+          existing.avatarPath = `uploads/avatar-reg-${existing.id}.${(req.file.mimetype || '').split('/').pop() || 'jpg'}`;
+          dirty = true;
+        } catch (_) {}
+      }
+      if (dirty) await existing.save();
+
       if (existing.paymentStatus === 'pending') {
         if (existing.type === 'ATLETA' && await hasReachedAthleteLimit()) {
           return res.render('inscricao_encerrada', { layout: 'main', activeNav: 'inscricao', limitAtletas: true });
         }
+        req.session.flash = { type: 'info', message: (dirty ? 'Dados atualizados (inclusive foto). Prossiga com o pagamento.' : 'Você já iniciou uma inscrição com este CPF. Prossiga com o pagamento abaixo.') };
         return res.redirect(`/inscricao/pagamento/${existing.id}`);
       }
+      req.session.flash = { type: 'info', message: dirty ? 'Dados atualizados. Sua inscrição já está paga; veja seu cartão abaixo.' : 'Você já possui uma inscrição paga com este CPF.' };
       return res.redirect(`/inscricao/card/${existing.id}`);
     }
 
@@ -299,7 +352,6 @@ const submitWithUpload = [uploadInline.single('avatar'), async (req, res) => {
     }
 
     const amount = calcAmount(type);
-    const cleanRealName = realName && typeof realName === 'string' ? realName.trim() : null;
     const reg = await Registration.create({
       type,
       name,
@@ -420,7 +472,12 @@ async function paymentPage(req, res) {
 
     const viewReg = reg?.get ? reg.get({ plain: true }) : reg;
     const displayAmount = viewReg?.amount != null ? Number(viewReg.amount).toFixed(2).replace('.', ',') : '';
-    res.render('inscricao_pagamento', { reg: viewReg, displayAmount, activeNav: 'inscricao' });
+    const greetingNameRaw = String(viewReg.realName || viewReg.name || '').trim();
+    const cardNameRaw = String(viewReg.name || '').trim();
+    const greetingName = greetingNameRaw;
+    const showCardNameSub = !!viewReg.realName && (greetingNameRaw !== cardNameRaw);
+    const cardNameSub = cardNameRaw;
+    res.render('inscricao_pagamento', { reg: viewReg, displayAmount, activeNav: 'inscricao', greetingName, showCardNameSub, cardNameSub });
   } catch (err) {
     console.error('Erro ao exibir pagamento:', err);
     res.status(500).send('Erro interno');

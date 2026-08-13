@@ -4,7 +4,12 @@
       <h2 class="card__title">Pagamento PIX</h2>
       {{> flash}}
       {{#if reg}}
-        <p class="lead">Olá, <strong>{{reg.name}}</strong>!</p>
+        <p class="lead">
+          Olá, <strong>{{greetingName}}</strong>!
+          {{#if showCardNameSub}}
+            <br><small style="font-size:.9rem; opacity:.8;">(no cartão: <strong>{{cardNameSub}}</strong>)</small>
+          {{/if}}
+        </p>
         <div class="payment-summary">
           <span>Inscrição: {{#if reg.type}}{{reg.type}}{{else}}não informado{{/if}}</span>
           <span>Valor: <strong>R$ {{displayAmount}}</strong></span>

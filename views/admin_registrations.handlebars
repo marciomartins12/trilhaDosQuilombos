@@ -54,7 +54,17 @@
             <tr>
               <td class="cell--id">{{this.id}}</td>
               <td class="cell--plate">{{#if this.paidOrderStr}}{{this.paidOrderStr}}{{else}}{{this.paidOrder}}{{/if}}</td>
-              <td class="cell--name">{{this.name}}</td>
+              <td class="cell--name">
+                <div style="font-weight:600;">{{this.displayName}}</div>
+                {{#if this.displayNameSmall}}
+                  <div style="font-size:0.75rem; opacity:.75; color:#d1c89c;">(no cartão: {{this.displayNameSmall}})</div>
+                {{/if}}
+                {{#if this.realName}}
+                  {{#unless this.displayNameSmall}}
+                    <div style="font-size:0.75rem; opacity:.75; color:#d1c89c;">(no cartão: {{this.name}})</div>
+                  {{/unless}}
+                {{/if}}
+              </td>
               <td class="cell--cpf">{{this.cpf}}</td>
               <td class="cell--type"><span class="type-badge" data-type="{{this.type}}">{{#if (eq this.type 'ATLETA')}}CICLISTA{{else}}ACOMPANHANTE{{/if}}</span></td>
               <td class="cell--city">{{this.city}}</td>
