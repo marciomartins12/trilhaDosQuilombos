@@ -337,10 +337,45 @@ module.exports = {
   },
   registrationsExportWord: async (req, res) => {
     try {
-      if (!req.session?.admin) return res.redirect('/admin');
+      if (!isAdmin(req)) return res.redirect('/admin');
+      const { Op } = require('sequelize');
       // Exportar somente ATLETA pagos (ACOMPANHANTE não recebe placa nem medalha)
       const regs = await Registration.findAll({ where: { paymentStatus: 'paid', type: 'ATLETA' }, order: [['paidOrder', 'ASC']] });
       const guests = await Registration.findAll({ where: { paymentStatus: 'paid', type: 'ACOMPANHANTE' }, order: [['name', 'ASC']] });
+      // Mais velho e mais novo (por data de nascimento) — apenas atletas pagos com birthDate preenchido
+      const oldestAthlete = await Registration.findOne({
+        where: { paymentStatus: 'paid', type: 'ATLETA', birthDate: { [Op.ne]: null } },
+        order: [['birthDate', 'ASC']]
+      });
+      const newestAthlete = await Registration.findOne({
+        where: { paymentStatus: 'paid', type: 'ATLETA', birthDate: { [Op.ne]: null } },
+        order: [['birthDate', 'DESC']]
+      });
+      const ageExtremes = [];
+      const calcAge = (d) => {
+        if (!d) return null;
+        const bd = new Date(d);
+        if (Number.isNaN(bd.getTime())) return null;
+        const now = new Date();
+        let a = now.getFullYear() - bd.getFullYear();
+        const m = now.getMonth() - bd.getMonth();
+        if (m < 0 || (m === 0 && now.getDate() < bd.getDate())) a--;
+        return a;
+      };
+      const formatBrDate = (d) => {
+        if (!d) return '';
+        const bd = new Date(d);
+        if (Number.isNaN(bd.getTime())) return '';
+        const dd = String(bd.getDate()).padStart(2, '0');
+        const mm = String(bd.getMonth() + 1).padStart(2, '0');
+        const yy = bd.getFullYear();
+        return `${dd}/${mm}/${yy}`;
+      };
+      if (oldestAthlete) ageExtremes.push({ label: 'Mais Velho', r: oldestAthlete });
+      // Evitar duplicado se só houver 1 atleta
+      if (newestAthlete && (!oldestAthlete || Number(newestAthlete.id) !== Number(oldestAthlete.id))) {
+        ageExtremes.push({ label: 'Mais Novo', r: newestAthlete });
+      }
       
       // Export simples para Word: sem imagens, somente tabela.
       // Helper para escapar HTML
@@ -395,9 +430,51 @@ module.exports = {
         `; }).join('');
       }
 
+      // Nova tabela: atleta mais velho e mais novo
+      let ageTableHtml = '';
+      if (ageExtremes.length > 0) {
+        const ageRows = ageExtremes.map(({ label, r }) => {
+          const po = Number(r.paidOrder);
+          const placa = Number.isFinite(po) ? String(Math.min(po, 999)).padStart(3, '0') : '';
+          const { fullName, cardName } = nameCols(r);
+          const age = calcAge(r.birthDate);
+          const ageStr = age == null ? '—' : `${age} anos`;
+          return `
+            <tr>
+              <td style="font-weight:bold;background-color:#fff5d7;text-align:center;">${esc(label)}</td>
+              <td>${placa}</td>
+              <td>${esc(fullName)}</td>
+              <td>${esc(cardName)}</td>
+              <td>${esc(formatBrDate(r.birthDate))}</td>
+              <td style="text-align:center;">${esc(ageStr)}</td>
+              <td>${esc(r.city)}</td>
+            </tr>`;
+        }).join('');
+        ageTableHtml = `
+          <br/>
+          <h2>Mais Velho e Mais Novo (Atletas Pagos)</h2>
+          <table border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse;width:100%">
+            <thead>
+              <tr>
+                <th>Classificação</th>
+                <th>Placa</th>
+                <th>Nome Completo</th>
+                <th>Nome no Cartão</th>
+                <th>Data de Nascimento</th>
+                <th>Idade</th>
+                <th>Cidade</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${ageRows}
+            </tbody>
+          </table>
+        `;
+      }
+
       const now = new Date();
       const title = `Lista de Inscritos Pagos - ${now.toLocaleDateString('pt-BR')} ${now.toLocaleTimeString('pt-BR')}`;
-      const html = `\ufeff<html>
+      const html = `<html>
         <head>
           <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
           <title>${esc(title)}</title>
@@ -422,24 +499,68 @@ module.exports = {
               ${guestRows}
             </tbody>
           </table>
+          ${ageTableHtml}
         </body>
       </html>`;
-      res.set('Content-Type', 'application/msword; charset=utf-8');
-      res.set('Content-Disposition', 'attachment; filename="inscritos-pagos.doc"');
-      return res.send(html);
+      const bom = Buffer.from('\ufeff', 'utf8');
+      const body = Buffer.from(html, 'utf8');
+      const payload = Buffer.concat([bom, body]);
+      res.setHeader('Content-Type', 'application/msword; charset=utf-8');
+      res.setHeader('Content-Length', String(payload.length));
+      res.setHeader('Content-Disposition', 'attachment; filename="inscritos-pagos.doc"');
+      return res.end(payload);
     } catch (e) {
       console.error('Erro ao exportar Word:', e);
-      req.session.flash = { type: 'error', message: 'Falha ao exportar lista.' };
+      try {
+        if (req.session) {
+          req.session.flash = { type: 'error', message: 'Falha ao exportar lista. ' + (e.message || '') };
+          await new Promise(r => req.session.save(r));
+        }
+      } catch (_) {}
       return res.redirect('/admin/inscricoes');
     }
   },
   registrationsExportDocx: async (req, res) => {
     try {
-      if (!req.session?.admin) return res.redirect('/admin');
+      if (!isAdmin(req)) return res.redirect('/admin');
+      const { Op } = require('sequelize');
       const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, AlignmentType, HeadingLevel, WidthType, BorderStyle } = require('docx');
       // Exportar somente ATLETA pagos
       const regs = await Registration.findAll({ where: { paymentStatus: 'paid', type: 'ATLETA' }, order: [['paidOrder', 'ASC']] });
       const guests = await Registration.findAll({ where: { paymentStatus: 'paid', type: 'ACOMPANHANTE' }, order: [['name', 'ASC']] });
+      // Mais velho e mais novo (por data de nascimento) — apenas atletas pagos com birthDate preenchido
+      const oldestAthlete = await Registration.findOne({
+        where: { paymentStatus: 'paid', type: 'ATLETA', birthDate: { [Op.ne]: null } },
+        order: [['birthDate', 'ASC']]
+      });
+      const newestAthlete = await Registration.findOne({
+        where: { paymentStatus: 'paid', type: 'ATLETA', birthDate: { [Op.ne]: null } },
+        order: [['birthDate', 'DESC']]
+      });
+      const ageExtremes = [];
+      const calcAge = (d) => {
+        if (!d) return null;
+        const bd = new Date(d);
+        if (Number.isNaN(bd.getTime())) return null;
+        const now = new Date();
+        let a = now.getFullYear() - bd.getFullYear();
+        const m = now.getMonth() - bd.getMonth();
+        if (m < 0 || (m === 0 && now.getDate() < bd.getDate())) a--;
+        return a;
+      };
+      const formatBrDate = (d) => {
+        if (!d) return '';
+        const bd = new Date(d);
+        if (Number.isNaN(bd.getTime())) return '';
+        const dd = String(bd.getDate()).padStart(2, '0');
+        const mm = String(bd.getMonth() + 1).padStart(2, '0');
+        const yy = bd.getFullYear();
+        return `${dd}/${mm}/${yy}`;
+      };
+      if (oldestAthlete) ageExtremes.push({ label: 'Mais Velho', r: oldestAthlete });
+      if (newestAthlete && (!oldestAthlete || Number(newestAthlete.id) !== Number(oldestAthlete.id))) {
+        ageExtremes.push({ label: 'Mais Novo', r: newestAthlete });
+      }
       
       const now = new Date();
       const tz = process.env.TIMEZONE;
@@ -450,15 +571,19 @@ module.exports = {
       // Export DOCX sem imagens: título, informações e tabela ordenada por pagamento.
 
       const title = new Paragraph({
-        text: 'Lista de inscritos pagos',
         heading: HeadingLevel.HEADING_1,
-        alignment: AlignmentType.CENTER
+        alignment: AlignmentType.CENTER,
+        children: [new TextRun({ text: 'Lista de inscritos pagos', bold: true, size: 32 })]
       });
 
       const meta = new Paragraph({
         alignment: AlignmentType.CENTER,
         children: [
-          new TextRun({ text: `Total Atletas: ${regs.length} | Total Acompanhantes: ${guests.length} | Exportado em ${exportedAt} — ${medalCutoff ? `Medalhas: placas 001 a ${String(medalCutoff).padStart(3, '0')}` : 'Medalhas: corte não definido'}` , color: '666666', size: 20 })
+          new TextRun({
+            text: `Total Atletas: ${regs.length} | Total Acompanhantes: ${guests.length} | Exportado em ${exportedAt} — ${medalCutoff ? `Medalhas: placas 001 a ${String(medalCutoff).padStart(3, '0')}` : 'Medalhas: corte não definido'}`,
+            color: '666666',
+            size: 20
+          })
         ]
       });
 
@@ -482,7 +607,10 @@ module.exports = {
       const headers = ['Placa', 'Nome Completo', 'Nome no Cartão', 'CPF', 'Cidade', 'Grupo', 'Telefone', 'Medalha'];
       const headerRow = new TableRow({
         children: headers.map((h) => new TableCell({
-          children: [new Paragraph({ text: h, bold: true })]
+          children: [new Paragraph({
+            alignment: AlignmentType.CENTER,
+            children: [new TextRun({ text: h, bold: true })]
+          })]
         }))
       });
 
@@ -490,14 +618,14 @@ module.exports = {
         const { fullName, cardName } = nameCols(r);
         return new TableRow({
           children: [
-            new TableCell({ children: [new Paragraph({ text: placaText(r.paidOrder), alignment: AlignmentType.CENTER })] }),
-            new TableCell({ children: [new Paragraph(fullName)] }),
-            new TableCell({ children: [new Paragraph(cardName)] }),
-            new TableCell({ children: [new Paragraph(String(r.cpf || ''))] }),
-            new TableCell({ children: [new Paragraph(String(r.city || ''))] }),
-            new TableCell({ children: [new Paragraph(String(r.group || ''))] }),
-            new TableCell({ children: [new Paragraph(String(r.phone || ''))] }),
-            new TableCell({ children: [new Paragraph({ text: medalText(r.paidOrder), alignment: AlignmentType.CENTER })] })
+            new TableCell({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun(placaText(r.paidOrder))] })] }),
+            new TableCell({ children: [new Paragraph({ children: [new TextRun(fullName)] })] }),
+            new TableCell({ children: [new Paragraph({ children: [new TextRun(cardName)] })] }),
+            new TableCell({ children: [new Paragraph({ children: [new TextRun(String(r.cpf || ''))] })] }),
+            new TableCell({ children: [new Paragraph({ children: [new TextRun(String(r.city || ''))] })] }),
+            new TableCell({ children: [new Paragraph({ children: [new TextRun(String(r.group || ''))] })] }),
+            new TableCell({ children: [new Paragraph({ children: [new TextRun(String(r.phone || ''))] })] }),
+            new TableCell({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun(medalText(r.paidOrder))] })] })
           ]
         });
       });
@@ -509,7 +637,10 @@ module.exports = {
         allRows.push(new TableRow({
           children: [
             new TableCell({
-              children: [new Paragraph({ text: 'ACOMPANHANTES PAGOS', bold: true, alignment: AlignmentType.CENTER })],
+              children: [new Paragraph({
+                alignment: AlignmentType.CENTER,
+                children: [new TextRun({ text: 'ACOMPANHANTES PAGOS', bold: true })]
+              })],
               columnSpan: 8,
               shading: { fill: 'F0F0F0' }
             })
@@ -521,14 +652,14 @@ module.exports = {
           const { fullName, cardName } = nameCols(r);
           return new TableRow({
             children: [
-              new TableCell({ children: [new Paragraph({ text: '-', alignment: AlignmentType.CENTER })] }),
-              new TableCell({ children: [new Paragraph(fullName)] }),
-              new TableCell({ children: [new Paragraph(cardName)] }),
-              new TableCell({ children: [new Paragraph(String(r.cpf || ''))] }),
-              new TableCell({ children: [new Paragraph(String(r.city || ''))] }),
-              new TableCell({ children: [new Paragraph(String(r.group || ''))] }),
-              new TableCell({ children: [new Paragraph(String(r.phone || ''))] }),
-              new TableCell({ children: [new Paragraph({ text: 'Não', alignment: AlignmentType.CENTER })] })
+              new TableCell({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun('-')] })] }),
+              new TableCell({ children: [new Paragraph({ children: [new TextRun(fullName)] })] }),
+              new TableCell({ children: [new Paragraph({ children: [new TextRun(cardName)] })] }),
+              new TableCell({ children: [new Paragraph({ children: [new TextRun(String(r.cpf || ''))] })] }),
+              new TableCell({ children: [new Paragraph({ children: [new TextRun(String(r.city || ''))] })] }),
+              new TableCell({ children: [new Paragraph({ children: [new TextRun(String(r.group || ''))] })] }),
+              new TableCell({ children: [new Paragraph({ children: [new TextRun(String(r.phone || ''))] })] }),
+              new TableCell({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun('Não')] })] })
             ]
           });
         });
@@ -548,21 +679,90 @@ module.exports = {
         }
       });
 
+      // TABELA 2: Mais velho e mais novo
+      let ageTable = null;
+      let ageTitle = null;
+      if (ageExtremes.length > 0) {
+        ageTitle = new Paragraph({
+          heading: HeadingLevel.HEADING_2,
+          spacing: { before: 360 },
+          children: [new TextRun({ text: 'Mais Velho e Mais Novo (Atletas Pagos)', bold: true, size: 26 })]
+        });
+        const ageHeaders = ['Classificação', 'Placa', 'Nome Completo', 'Nome no Cartão', 'Data de Nascimento', 'Idade', 'Cidade'];
+        const ageHeaderRow = new TableRow({
+          children: ageHeaders.map((h) => new TableCell({
+            children: [new Paragraph({
+              alignment: AlignmentType.CENTER,
+              children: [new TextRun({ text: h, bold: true })]
+            })]
+          }))
+        });
+        const ageDataRows = ageExtremes.map(({ label, r }) => {
+          const { fullName, cardName } = nameCols(r);
+          const age = calcAge(r.birthDate);
+          const ageStr = age == null ? '—' : `${age} anos`;
+          return new TableRow({
+            children: [
+              new TableCell({
+                shading: { fill: 'FFF5D7' },
+                children: [new Paragraph({
+                  alignment: AlignmentType.CENTER,
+                  children: [new TextRun({ text: label, bold: true })]
+                })]
+              }),
+              new TableCell({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun(placaText(r.paidOrder))] })] }),
+              new TableCell({ children: [new Paragraph({ children: [new TextRun(fullName)] })] }),
+              new TableCell({ children: [new Paragraph({ children: [new TextRun(cardName)] })] }),
+              new TableCell({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun(formatBrDate(r.birthDate))] })] }),
+              new TableCell({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun(ageStr)] })] }),
+              new TableCell({ children: [new Paragraph({ children: [new TextRun(String(r.city || ''))] })] })
+            ]
+          });
+        });
+        ageTable = new Table({
+          width: { size: 100, type: WidthType.PERCENTAGE },
+          rows: [ageHeaderRow, ...ageDataRows],
+          borders: {
+            top: { style: BorderStyle.SINGLE, size: 1, color: '333333' },
+            bottom: { style: BorderStyle.SINGLE, size: 1, color: '333333' },
+            left: { style: BorderStyle.SINGLE, size: 1, color: '333333' },
+            right: { style: BorderStyle.SINGLE, size: 1, color: '333333' },
+            insideVertical: { style: BorderStyle.SINGLE, size: 1, color: '999999' },
+            insideHorizontal: { style: BorderStyle.SINGLE, size: 1, color: '999999' }
+          }
+        });
+      }
+
       const children = [title];
-      children.push(new Paragraph(''));
+      children.push(new Paragraph({ children: [] }));
       children.push(meta);
-      children.push(new Paragraph(''));
+      children.push(new Paragraph({ children: [] }));
       children.push(table);
+      if (ageTitle) {
+        children.push(new Paragraph({ children: [] }));
+        children.push(ageTitle);
+        children.push(new Paragraph({ children: [] }));
+      }
+      if (ageTable) {
+        children.push(ageTable);
+      }
 
       const doc = new Document({ sections: [{ properties: {}, children }] });
 
-      const buffer = await Packer.toBuffer(doc);
-      res.set('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
-      res.set('Content-Disposition', 'attachment; filename="inscritos-pagos.docx"');
-      return res.send(buffer);
+      const raw = await Packer.toBuffer(doc);
+      const buffer = Buffer.isBuffer(raw) ? raw : Buffer.from(raw);
+      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+      res.setHeader('Content-Length', String(buffer.length));
+      res.setHeader('Content-Disposition', 'attachment; filename="inscritos-pagos.docx"');
+      return res.end(buffer);
     } catch (e) {
       console.error('Erro ao exportar DOCX:', e);
-      req.session.flash = { type: 'error', message: 'Falha ao exportar lista.' };
+      try {
+        if (req.session) {
+          req.session.flash = { type: 'error', message: 'Falha ao exportar lista. ' + (e.message || '') };
+          await new Promise(r => req.session.save(r));
+        }
+      } catch (_) {}
       return res.redirect('/admin/inscricoes');
     }
   },
