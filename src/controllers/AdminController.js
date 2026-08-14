@@ -11,6 +11,32 @@ function isDesign(req) {
   return !!req.session?.admin && req.session.admin.role === 'DESIGN';
 }
 
+function resolveTz(rawTz) {
+  if (!rawTz) return null;
+  const tz = String(rawTz).trim();
+  if (!tz) return null;
+  // Offsets (ex: -03:00, UTC-3, GMT-3) não são IANA válidos; mapear mais comuns do Brasil ou fallback
+  if (/^UTC|^GMT|^[+-]\d{1,2}/i.test(tz)) {
+    if (/[-−]0?3:?00$/i.test(tz) || /GMT[-−]0?3/i.test(tz) || /UTC[-−]0?3/i.test(tz)) {
+      return 'America/Sao_Paulo';
+    }
+    if (/[-−]0?4:?00$/i.test(tz)) {
+      return 'America/Manaus';
+    }
+    if (/-0?2:?00$/i.test(tz)) {
+      return 'America/Noronha';
+    }
+    return null;
+  }
+  // Validar IANA tentando construir um DateTimeFormat
+  try {
+    new Intl.DateTimeFormat('pt-BR', { timeZone: tz });
+    return tz;
+  } catch (_) {
+    return null;
+  }
+}
+
 module.exports = {
   loginPage: (req, res) => {
     res.render('admin', { layout: 'main' });
@@ -565,7 +591,7 @@ module.exports = {
       }
       
       const now = new Date();
-      const tz = process.env.TIMEZONE;
+      const tz = resolveTz(process.env.TIMEZONE);
       const dtOptions = tz ? { timeZone: tz, dateStyle: 'short', timeStyle: 'short' } : { dateStyle: 'short', timeStyle: 'short' };
       const exportedAt = new Intl.DateTimeFormat('pt-BR', dtOptions).format(now);
       const medalCutoffRaw = process.env.MEDAL_CUTOFF;
