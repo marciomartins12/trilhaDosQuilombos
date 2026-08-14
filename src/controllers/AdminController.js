@@ -505,10 +505,12 @@ module.exports = {
       const bom = Buffer.from('\ufeff', 'utf8');
       const body = Buffer.from(html, 'utf8');
       const payload = Buffer.concat([bom, body]);
-      res.setHeader('Content-Type', 'application/msword; charset=utf-8');
-      res.setHeader('Content-Length', String(payload.length));
-      res.setHeader('Content-Disposition', 'attachment; filename="inscritos-pagos.doc"');
-      return res.end(payload);
+      res.set('X-No-Compression', '1');
+      res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0');
+      res.set('Pragma', 'no-cache');
+      res.type('application/msword');
+      res.attachment('inscritos-pagos.doc');
+      return res.send(payload);
     } catch (e) {
       console.error('Erro ao exportar Word:', e);
       try {
@@ -751,10 +753,12 @@ module.exports = {
 
       const raw = await Packer.toBuffer(doc);
       const buffer = Buffer.isBuffer(raw) ? raw : Buffer.from(raw);
-      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
-      res.setHeader('Content-Length', String(buffer.length));
-      res.setHeader('Content-Disposition', 'attachment; filename="inscritos-pagos.docx"');
-      return res.end(buffer);
+      res.set('X-No-Compression', '1');
+      res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0');
+      res.set('Pragma', 'no-cache');
+      res.type('application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+      res.attachment('inscritos-pagos.docx');
+      return res.send(buffer);
     } catch (e) {
       console.error('Erro ao exportar DOCX:', e);
       try {
