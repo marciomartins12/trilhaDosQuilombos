@@ -6,7 +6,7 @@ module.exports = {
       description:
         'Prepare-se para um percurso incrível, repleto de desafios e paisagens únicas. A trilha contará com toda a estrutura necessária para garantir conforto e segurança aos participantes.',
       // Métricas da trilha
-      distance: '40 km',
+      distance: '37 km',
       tipo: 'circular',
       tempoMedio: '3h 40m',
      
